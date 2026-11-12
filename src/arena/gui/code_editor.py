@@ -1,4 +1,4 @@
-"""A small code editor: line numbers, Python colours and an error line.
+"""A small code editor: line numbers, colours, suggestions, error line.
 
 Colours and line numbers are refreshed shortly after the user stops
 typing, so long files stay responsive. The code is only tokenized for
@@ -11,6 +11,8 @@ from tkinter import font as tkfont
 from tkinter import ttk
 from typing import Final
 
+from arena.gui.completion import completions
+from arena.gui.completion_popup import CompletionPopup
 from arena.gui.syntax import TAGS, highlight_spans
 
 REFRESH_DELAY_MS: Final = 150
@@ -26,6 +28,9 @@ TAG_COLOURS: Final = {
 ERROR_BACKGROUND: Final = "#f8d0d0"
 NUMBERS_COLOUR: Final = "#8a8f98"
 NUMBERS_BACKGROUND: Final = "#eeebe4"
+_WORD_CHARACTERS: Final = (
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+)
 CHANGE_EVENTS: Final = (
     "<KeyRelease>",
     "<<Paste>>",
@@ -133,6 +138,7 @@ class CodeEditor(ttk.Frame):
         if self._timer is not None:
             self.after_cancel(self._timer)
             self._timer = None
+        self.completion_popup.close()
         super().destroy()
 
     def _build(self) -> None:
@@ -189,8 +195,18 @@ class CodeEditor(ttk.Frame):
             "error_line", background=ERROR_BACKGROUND
         )
         self.text_widget.tag_lower("error_line")
+        self.completion_popup = CompletionPopup(self.text_widget)
         self.text_widget.bind("<Tab>", self._on_tab)
         self.text_widget.bind("<Return>", self._on_return)
+        self.text_widget.bind("<Control-space>", self._on_control_space)
+        self.text_widget.bind("<Up>", lambda _event: self._on_arrow(-1))
+        self.text_widget.bind("<Down>", lambda _event: self._on_arrow(1))
+        self.text_widget.bind("<Escape>", lambda _event: self._close_popup())
+        self.text_widget.bind(
+            "<FocusOut>", lambda _event: self._on_focus_out()
+        )
+        self.text_widget.bind("<Button-1>", lambda _event: self._close_popup())
+        self.text_widget.bind("<KeyRelease>", self._on_key_release)
         for event in CHANGE_EVENTS:
             self.text_widget.bind(
                 event, lambda _event: self._schedule_refresh(), add="+"
@@ -215,14 +231,81 @@ class CodeEditor(ttk.Frame):
         scrollbar.set(first, last)
         self.line_numbers.yview_moveto(first)
 
+    def show_completions(self) -> None:
+        """Suggest names for the word in front of the cursor (Ctrl+Space)."""
+        if self._read_only:
+            self.completion_popup.close()
+            return
+        line_text, column_text = self.text_widget.index("insert").split(".")
+        line, column = int(line_text), int(column_text)
+        found = completions(self.text, line, column)
+        before = self.text_widget.get("insert linestart", "insert")
+        typed = len(before) - len(before.rstrip(_WORD_CHARACTERS))
+        self.completion_popup.show(found, typed)
+
+    def after_typing(self, character: str) -> None:
+        """Open or update the suggestions after a key was typed.
+
+        A dot opens them; while they are open, letters, digits and ``_``
+        filter them and anything else closes them.
+        """
+        if character == ".":
+            self.show_completions()
+        elif self.completion_popup.is_open:
+            if character and character in _WORD_CHARACTERS:
+                self.show_completions()
+            else:
+                self._close_popup()
+
+    def _close_popup(self) -> None:
+        """Hide the suggestions (Escape, a click, leaving the editor)."""
+        self.completion_popup.close()
+
+    def _on_focus_out(self) -> None:
+        """Close the suggestions unless the focus went into them."""
+        self.after(100, self._close_unless_popup_has_focus)
+
+    def _close_unless_popup_has_focus(self) -> None:
+        """Close the suggestions if neither the text nor they have focus."""
+        focused = self.focus_get()
+        if focused not in {self.text_widget, self.completion_popup.listbox}:
+            self._close_popup()
+
+    def _on_key_release(self, event: "tk.Event[tk.Text]") -> None:
+        """React to typed characters and to Backspace."""
+        if event.keysym == "BackSpace" and self.completion_popup.is_open:
+            self.show_completions()
+        elif event.char:
+            self.after_typing(event.char)
+
+    def _on_control_space(self, _event: object) -> str:
+        """Open the suggestions on request."""
+        self.show_completions()
+        return "break"
+
+    def _on_arrow(self, step: int) -> str | None:
+        """Move through the suggestions instead of the text when open."""
+        if not self.completion_popup.is_open:
+            return None
+        self.completion_popup.move(step)
+        return "break"
+
     def _on_tab(self, _event: object) -> str:
-        """Indent with spaces instead of a tab character."""
-        self.insert_indent()
+        """Take a suggestion, or indent with spaces."""
+        if self.completion_popup.is_open:
+            self.completion_popup.accept()
+            self._schedule_refresh()
+        else:
+            self.insert_indent()
         return "break"
 
     def _on_return(self, _event: object) -> str:
-        """Keep the indentation on the new line."""
-        self.new_line_with_indent()
+        """Take a suggestion, or keep the indentation on the new line."""
+        if self.completion_popup.is_open:
+            self.completion_popup.accept()
+            self._schedule_refresh()
+        else:
+            self.new_line_with_indent()
         return "break"
 
     def _schedule_refresh(self) -> None:
