@@ -1,9 +1,10 @@
 """Tests for the code editor widget."""
 
 import unittest
+import weakref
 
 from arena.gui.code_editor import CodeEditor
-from gui_support import hidden_root
+from gui_support import hidden_root, remove_widgets
 
 SOURCE = "def go():\n    return 1\n\n# done\nx = 2"
 
@@ -106,6 +107,15 @@ class CodeEditorTest(unittest.TestCase):
         self.assertTrue(self.editor.modified)
         self.editor.mark_saved()
         self.assertFalse(self.editor.modified)
+
+    def test_removed_editors_are_collected_on_the_main_thread(self) -> None:
+        # Left to the cyclic collector, a removed editor's fonts would be
+        # deleted on whatever thread happens to collect them, and Tk calls
+        # from other threads wait up to a second each.
+        root = hidden_root(self)
+        removed = weakref.ref(CodeEditor(root))
+        remove_widgets(root)
+        self.assertIsNone(removed())
 
     def test_changes_are_reported(self) -> None:
         self.editor.text = "x = 1"

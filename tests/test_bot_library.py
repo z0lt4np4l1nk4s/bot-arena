@@ -1,5 +1,6 @@
 """Tests for managing the user's bot files."""
 
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -87,6 +88,22 @@ class UserBotLibraryTest(unittest.TestCase):
         ):
             with self.subTest(), self.assertRaises(BotFileError):
                 action()
+
+    def test_text_that_is_not_utf8_is_a_bot_file_error(self) -> None:
+        self.folder.mkdir()
+        self.library.path_of("legacy").write_bytes(
+            "# \u010d\n".encode("cp1250")
+        )
+        with self.assertRaises(BotFileError) as context:
+            self.library.read("legacy")
+        self.assertIn("legacy", str(context.exception))
+
+    def test_write_failure_is_a_bot_file_error(self) -> None:
+        path = self.library.create("locked", "x = 1\n")
+        path.chmod(stat.S_IREAD)
+        self.addCleanup(path.chmod, stat.S_IREAD | stat.S_IWRITE)
+        with self.assertRaises(BotFileError):
+            self.library.save("locked", "x = 2\n")
 
     def test_saved_text_uses_unix_line_endings(self) -> None:
         self.library.create("lines", "a = 1\r\nb = 2\n")

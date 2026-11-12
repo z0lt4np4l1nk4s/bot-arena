@@ -110,7 +110,10 @@ class UserBotLibrary:
             BotFileError: If the name is not allowed or already taken.
         """
         checked = self.check_name(name)
-        self.folder.mkdir(parents=True, exist_ok=True)
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            raise _file_error("create", checked, error) from error
         path = self.path_of(checked)
         _write(path, text)
         return path
@@ -121,7 +124,11 @@ class UserBotLibrary:
         Raises:
             BotFileError: If there is no such bot.
         """
-        return self._existing(name).read_text(encoding="utf-8")
+        path = self._existing(name)
+        try:
+            return path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as error:
+            raise _file_error("read", name, error) from error
 
     def save(self, name: str, text: str) -> None:
         """Replace the text of an existing bot.
@@ -139,7 +146,11 @@ class UserBotLibrary:
                 allowed or already taken.
         """
         path = self._existing(old)
-        path.rename(self.path_of(self.check_name(new)))
+        checked = self.check_name(new)
+        try:
+            path.rename(self.path_of(checked))
+        except OSError as error:
+            raise _file_error("rename", old, error) from error
 
     def delete(self, name: str) -> None:
         """Delete a bot's file.
@@ -147,7 +158,11 @@ class UserBotLibrary:
         Raises:
             BotFileError: If there is no such bot.
         """
-        self._existing(name).unlink()
+        path = self._existing(name)
+        try:
+            path.unlink()
+        except OSError as error:
+            raise _file_error("delete", name, error) from error
 
     def _existing(self, name: str) -> Path:
         """The file of an existing bot."""
@@ -210,6 +225,24 @@ def with_bot_name(source: str, name: str) -> str:
 
 
 def _write(path: Path, text: str) -> None:
-    """Write UTF-8 text with Unix line endings."""
+    """Write UTF-8 text with Unix line endings.
+
+    Raises:
+        BotFileError: If the file cannot be written.
+    """
     normalised = text.replace("\r\n", "\n")
-    path.write_bytes(normalised.encode("utf-8"))
+    try:
+        path.write_bytes(normalised.encode("utf-8"))
+    except (OSError, UnicodeError) as error:
+        raise _file_error("save", path.stem, error) from error
+
+
+def _file_error(action: str, name: str, error: Exception) -> BotFileError:
+    """A message for the user about a file that could not be used."""
+    if isinstance(error, UnicodeError):
+        reason = "the file is not saved as UTF-8 text"
+    elif isinstance(error, OSError) and error.strerror:
+        reason = error.strerror
+    else:
+        reason = str(error)
+    return BotFileError(f"cannot {action} the bot '{name}': {reason}")

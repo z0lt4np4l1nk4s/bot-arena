@@ -189,7 +189,55 @@ class EditorTabTest(unittest.TestCase):
                 self.root.update,
             )
         )
-        self.assertEqual(str(tab.message_label.cget("text")), "ready")
+        # The user moved on to beta, so the result names the checked bot.
+        self.assertEqual(
+            str(tab.message_label.cget("text")), "Check of alpha: ready"
+        )
+
+    def test_late_check_result_does_not_mark_another_bot(self) -> None:
+        release = threading.Event()
+
+        def slow_failing_check(name: str, text: str) -> CheckResult:
+            release.wait(5)
+            return CheckResult(False, "NameError: x", 1)
+
+        tab = EditorTab(
+            self.root, self.library, slow_failing_check, lambda: None
+        )
+        tab.select_bot("alpha")
+        tab.check_button.invoke()
+        tab.select_bot("beta")
+        release.set()
+        self.assertTrue(
+            wait_for(
+                lambda: tab.check_button.instate(["!disabled"]),
+                5,
+                self.root.update,
+            )
+        )
+        self.assertEqual(tab.editor.text_widget.tag_ranges("error_line"), ())
+        message = str(tab.message_label.cget("text"))
+        self.assertIn("alpha", message)
+        self.assertIn("NameError: x", message)
+
+    def test_discarded_changes_are_not_left_on_screen(self) -> None:
+        self.tab.select_bot("alpha")
+        self.tab.editor.text_widget.insert("end", "thrown_away = 1\n")
+        with (
+            mock.patch(ASK_SAVE, return_value=False),
+            mock.patch(ASK_NAME, return_value=None),
+        ):
+            self.tab.new_button.invoke()
+        self.assertEqual(self.tab.editor.text, "a = 1\n")
+        self.assertFalse(self.tab.has_unsaved_changes)
+
+    def test_unreadable_bot_shows_an_error(self) -> None:
+        path = self.library.path_of("legacy")
+        path.write_bytes("# \u010d\nx = 1\n".encode("cp1250"))
+        self.tab.refresh()
+        self.tab.select_bot("legacy")
+        self.assertIn("legacy", self.message())
+        self.assertNotEqual(self.tab.current_name, "legacy")
 
     def test_switching_with_unsaved_changes_asks(self) -> None:
         self.tab.select_bot("alpha")

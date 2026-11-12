@@ -93,11 +93,18 @@ class CompletionPopup:
         last = len(self._items) - 1
         self._select(max(0, min(last, self._index + step)))
 
-    def accept(self) -> None:
-        """Insert the rest of the chosen name at the cursor and close."""
+    def accept(self, typed_length: int | None = None) -> None:
+        """Replace the typed part of the word with the chosen name.
+
+        Args:
+            typed_length: How many characters in front of the cursor
+                belong to the word now; by default as many as when the
+                popup was opened.
+        """
         name = self.selected()
+        typed = self._typed_length if typed_length is None else typed_length
         if name is not None:
-            start = f"insert - {self._typed_length}c"
+            start = f"insert - {typed}c"
             self.text_widget.delete(start, "insert")
             self.text_widget.insert("insert", name)
         self.close()

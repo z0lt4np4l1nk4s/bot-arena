@@ -63,6 +63,7 @@ class EditorTab(ttk.Frame):
             max_workers=1, thread_name_prefix="bot-check"
         )
         self._check_future: Future[CheckResult] | None = None
+        self._checked_name: str | None = None
         self._check_timer: str | None = None
         self._selecting = False
         self._build()
@@ -125,7 +126,7 @@ class EditorTab(ttk.Frame):
             return False
         if answer:
             return self._save()
-        self.editor.mark_saved()
+        self._reload()
         return True
 
     def destroy(self) -> None:
@@ -192,6 +193,7 @@ class EditorTab(ttk.Frame):
             text = builtin_source(name) if builtin else self.library.read(name)
         except BotFileError as error:
             self._show_error(str(error))
+            self._select_in_list()
             return
         self.current_name = name
         self._current_is_builtin = builtin
@@ -201,6 +203,17 @@ class EditorTab(ttk.Frame):
         self._update_buttons()
         self._update_title()
         self._show_message("", INFO_COLOUR)
+
+    def _reload(self) -> None:
+        """Show the saved text of the current bot again (changes dropped)."""
+        if self.current_name is None or self._current_is_builtin:
+            return
+        try:
+            self.editor.text = self.library.read(self.current_name)
+        except BotFileError as error:
+            self.editor.mark_saved()
+            self._show_error(str(error))
+        self._update_title()
 
     def _show_nothing(self) -> None:
         """No bot is chosen."""
@@ -380,6 +393,7 @@ class EditorTab(ttk.Frame):
         ):
             return
         self.editor.show_error_line(None)
+        self._checked_name = self.current_name
         self._check_future = self._executor.submit(
             self.check, self.current_name, self.editor.text
         )
@@ -403,12 +417,19 @@ class EditorTab(ttk.Frame):
             self._show_error(f"The check failed: {error}")
             return
         result = future.result()
+        # The user may have chosen another bot while the check ran.
+        same_bot = (
+            self._checked_name == self.current_name
+            and not self._current_is_builtin
+        )
+        prefix = "" if same_bot else f"Check of {self._checked_name}: "
         if result.ok:
-            self._show_message(result.message, INFO_COLOUR)
+            self._show_message(prefix + result.message, INFO_COLOUR)
             return
         where = f" (line {result.line})" if result.line is not None else ""
-        self._show_error(f"{result.message}{where}")
-        self.editor.show_error_line(result.line)
+        self._show_error(f"{prefix}{result.message}{where}")
+        if same_bot:
+            self.editor.show_error_line(result.line)
 
     def _show_error(self, message: str) -> None:
         """Show a problem under the editor."""

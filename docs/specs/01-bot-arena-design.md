@@ -146,8 +146,8 @@ The main window is a `ttk.Notebook` with tabs. The **Match Viewer** tab opens wh
 - While the match is still running, it can be watched live or the already played turns can be rewound.
 
 ### 5.3 Editor
-- **Left:** the list of bots. Built-in bots are marked with a lock and are read-only.
-- **Right:** a `tk.Text` with **line numbers** and **syntax highlighting** (keywords, built-in functions, strings, comments, numbers), using `tokenize` and `keyword` from the standard library.
+- **Left:** the list of bots. Built-in bots are listed first, marked "(built-in)" and are read-only.
+- **Right:** a `tk.Text` with **line numbers**, **suggestions** (after a dot or on Ctrl+Space, for `arena.api`, `state.*`, keywords and names in the file) and **syntax highlighting** (keywords, built-in functions, strings, comments, numbers), using `tokenize` and `keyword` from the standard library.
 - Buttons: **New bot** (from a template), **Copy** (makes a user copy of the selected bot, asks for a name), **Save**, **Rename**, **Delete** (user bots only) and **Check**.
 - **Check** compiles the code, loads it in a separate process and checks whether there is a class that satisfies the `Bot` protocol. The error is shown below the editor, and the line is **highlighted with a red background**.
 - User bots are `.py` files in the `user_bots/` folder. The bot's name is the file name. The folder is scanned at startup, so a bot saved once also shows up next time.

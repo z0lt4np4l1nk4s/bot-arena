@@ -31,6 +31,12 @@ NUMBERS_BACKGROUND: Final = "#eeebe4"
 _WORD_CHARACTERS: Final = (
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
 )
+# The Control key's bit in a Tk event's state.
+CONTROL_MASK: Final = 0x4
+# Keys that move the cursor away from the word being completed.
+NAVIGATION_KEYS: Final = frozenset(
+    {"Left", "Right", "Home", "End", "Prior", "Next"}
+)
 CHANGE_EVENTS: Final = (
     "<KeyRelease>",
     "<<Paste>>",
@@ -59,6 +65,7 @@ class CodeEditor(ttk.Frame):
         self._saved_text = ""
         self._read_only = False
         self._timer: str | None = None
+        self._focus_timer: str | None = None
         self._fonts = _editor_fonts()
         self._build()
 
@@ -135,11 +142,25 @@ class CodeEditor(ttk.Frame):
 
     def destroy(self) -> None:
         """Cancel a pending refresh before the widget goes away."""
-        if self._timer is not None:
-            self.after_cancel(self._timer)
-            self._timer = None
+        for timer in (self._timer, self._focus_timer):
+            if timer is not None:
+                self.after_cancel(timer)
+        self._timer = self._focus_timer = None
         self.completion_popup.close()
         super().destroy()
+        self._delete_fonts()
+
+    def _delete_fonts(self) -> None:
+        """Delete the editor's fonts now, on the thread that owns Tk.
+
+        Left to the garbage collector, a font would be deleted on whatever
+        thread collects it, and Tk waits for the main thread there.
+        """
+        for font in self._fonts.values():
+            if font.delete_font:
+                font.delete_font = False
+                self.tk.call("font", "delete", font.name)
+        self._fonts = {}
 
     def _build(self) -> None:
         """The line numbers, the text and a scrollbar side by side."""
@@ -239,9 +260,7 @@ class CodeEditor(ttk.Frame):
         line_text, column_text = self.text_widget.index("insert").split(".")
         line, column = int(line_text), int(column_text)
         found = completions(self.text, line, column)
-        before = self.text_widget.get("insert linestart", "insert")
-        typed = len(before) - len(before.rstrip(_WORD_CHARACTERS))
-        self.completion_popup.show(found, typed)
+        self.completion_popup.show(found, self._typed_word_length())
 
     def after_typing(self, character: str) -> None:
         """Open or update the suggestions after a key was typed.
@@ -263,17 +282,38 @@ class CodeEditor(ttk.Frame):
 
     def _on_focus_out(self) -> None:
         """Close the suggestions unless the focus went into them."""
-        self.after(100, self._close_unless_popup_has_focus)
+        if self._focus_timer is not None:
+            self.after_cancel(self._focus_timer)
+        self._focus_timer = self.after(100, self._close_unless_popup_has_focus)
 
     def _close_unless_popup_has_focus(self) -> None:
         """Close the suggestions if neither the text nor they have focus."""
+        self._focus_timer = None
         focused = self.focus_get()
         if focused not in {self.text_widget, self.completion_popup.listbox}:
             self._close_popup()
 
+    def _typed_word_length(self) -> int:
+        """How much of the word in front of the cursor is already typed."""
+        before = self.text_widget.get("insert linestart", "insert")
+        return len(before) - len(before.rstrip(_WORD_CHARACTERS))
+
+    def _accept_suggestion(self) -> None:
+        """Replace the word in front of the cursor with the chosen name."""
+        self.completion_popup.accept(self._typed_word_length())
+        self._schedule_refresh()
+
     def _on_key_release(self, event: "tk.Event[tk.Text]") -> None:
-        """React to typed characters and to Backspace."""
-        if event.keysym == "BackSpace" and self.completion_popup.is_open:
+        """React to typed characters, Backspace and cursor movement.
+
+        Keys held with Control (such as Ctrl+Space) are shortcuts, not
+        typing, so their release changes nothing.
+        """
+        if isinstance(event.state, int) and event.state & CONTROL_MASK:
+            return
+        if self.completion_popup.is_open and event.keysym in NAVIGATION_KEYS:
+            self._close_popup()
+        elif event.keysym == "BackSpace" and self.completion_popup.is_open:
             self.show_completions()
         elif event.char:
             self.after_typing(event.char)
@@ -293,8 +333,7 @@ class CodeEditor(ttk.Frame):
     def _on_tab(self, _event: object) -> str:
         """Take a suggestion, or indent with spaces."""
         if self.completion_popup.is_open:
-            self.completion_popup.accept()
-            self._schedule_refresh()
+            self._accept_suggestion()
         else:
             self.insert_indent()
         return "break"
@@ -302,8 +341,7 @@ class CodeEditor(ttk.Frame):
     def _on_return(self, _event: object) -> str:
         """Take a suggestion, or keep the indentation on the new line."""
         if self.completion_popup.is_open:
-            self.completion_popup.accept()
-            self._schedule_refresh()
+            self._accept_suggestion()
         else:
             self.new_line_with_indent()
         return "break"
