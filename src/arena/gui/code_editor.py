@@ -1,0 +1,265 @@
+"""A small code editor: line numbers, Python colours and an error line.
+
+Colours and line numbers are refreshed shortly after the user stops
+typing, so long files stay responsive. The code is only tokenized for
+colouring, never run.
+"""
+
+import tkinter as tk
+from collections.abc import Callable
+from tkinter import font as tkfont
+from tkinter import ttk
+from typing import Final
+
+from arena.gui.syntax import TAGS, highlight_spans
+
+REFRESH_DELAY_MS: Final = 150
+INDENT: Final = "    "
+TAG_COLOURS: Final = {
+    "keyword": "#7c3aed",
+    "builtin": "#0e7490",
+    "string": "#a16207",
+    "comment": "#6b7280",
+    "number": "#b45309",
+    "definition": "#1d4ed8",
+}
+ERROR_BACKGROUND: Final = "#f8d0d0"
+NUMBERS_COLOUR: Final = "#8a8f98"
+NUMBERS_BACKGROUND: Final = "#eeebe4"
+CHANGE_EVENTS: Final = (
+    "<KeyRelease>",
+    "<<Paste>>",
+    "<<Cut>>",
+    "<<Undo>>",
+    "<<Redo>>",
+)
+
+
+class CodeEditor(ttk.Frame):
+    """A text box for Python code with line numbers and colours."""
+
+    def __init__(
+        self,
+        master: tk.Misc,
+        on_change: Callable[[], None] = lambda: None,
+    ) -> None:
+        """Create an empty editor.
+
+        Args:
+            master: The parent widget.
+            on_change: Called after the text was changed by the user.
+        """
+        super().__init__(master)
+        self.on_change = on_change
+        self._saved_text = ""
+        self._read_only = False
+        self._timer: str | None = None
+        self._fonts = _editor_fonts()
+        self._build()
+
+    @property
+    def text(self) -> str:
+        """The code in the editor."""
+        return self.text_widget.get("1.0", "end-1c")
+
+    @text.setter
+    def text(self, value: str) -> None:
+        self.text_widget.configure(state="normal")
+        self.text_widget.delete("1.0", "end")
+        self.text_widget.insert("1.0", value)
+        self.text_widget.edit_reset()
+        self.text_widget.mark_set("insert", "1.0")
+        self.text_widget.see("1.0")
+        self._apply_read_only()
+        self._saved_text = value
+        self.show_error_line(None)
+        self.refresh_now()
+
+    @property
+    def modified(self) -> bool:
+        """Whether the text differs from the last saved or loaded text."""
+        return self.text != self._saved_text
+
+    def mark_saved(self) -> None:
+        """Remember the current text as saved."""
+        self._saved_text = self.text
+
+    def set_read_only(self, read_only: bool) -> None:
+        """Allow or forbid editing the text."""
+        self._read_only = read_only
+        self._apply_read_only()
+
+    def show_error_line(self, line: int | None) -> None:
+        """Mark one line with a red background, or clear the mark."""
+        self.text_widget.tag_remove("error_line", "1.0", "end")
+        if line is not None:
+            self.text_widget.tag_add(
+                "error_line", f"{line}.0", f"{line + 1}.0"
+            )
+            self.text_widget.see(f"{line}.0")
+
+    def refresh_now(self) -> None:
+        """Update colours and line numbers at once and report the change."""
+        if self._timer is not None:
+            self.after_cancel(self._timer)
+            self._timer = None
+        self._update_line_numbers()
+        self._highlight()
+        self.on_change()
+
+    def insert_indent(self) -> None:
+        """Insert four spaces at the cursor (the Tab key)."""
+        if not self._read_only:
+            self.text_widget.insert("insert", INDENT)
+            self._schedule_refresh()
+
+    def new_line_with_indent(self) -> None:
+        """Start a new line indented like the current one (the Enter key).
+
+        After a line ending with ``:`` the new line is indented once more.
+        """
+        if self._read_only:
+            return
+        line = self.text_widget.get("insert linestart", "insert")
+        indent = line[: len(line) - len(line.lstrip(" \t"))]
+        if line.rstrip().endswith(":"):
+            indent += INDENT
+        self.text_widget.insert("insert", "\n" + indent)
+        self.text_widget.see("insert")
+        self._schedule_refresh()
+
+    def destroy(self) -> None:
+        """Cancel a pending refresh before the widget goes away."""
+        if self._timer is not None:
+            self.after_cancel(self._timer)
+            self._timer = None
+        super().destroy()
+
+    def _build(self) -> None:
+        """The line numbers, the text and a scrollbar side by side."""
+        normal = self._fonts["normal"]
+        self.line_numbers = tk.Text(
+            self,
+            width=4,
+            padx=6,
+            takefocus=0,
+            borderwidth=0,
+            highlightthickness=0,
+            font=normal,
+            foreground=NUMBERS_COLOUR,
+            background=NUMBERS_BACKGROUND,
+            state="disabled",
+            cursor="arrow",
+        )
+        self.line_numbers.tag_configure("right", justify="right")
+        self.text_widget = tk.Text(
+            self,
+            undo=True,
+            wrap="none",
+            font=normal,
+            tabs=(normal.measure(INDENT),),
+            borderwidth=0,
+            highlightthickness=0,
+            padx=6,
+        )
+        scrollbar = ttk.Scrollbar(self, orient="vertical")
+        horizontal = ttk.Scrollbar(
+            self, orient="horizontal", command=self.text_widget.xview
+        )
+        scrollbar.configure(command=self._scroll_both)
+        self.text_widget.configure(
+            yscrollcommand=lambda first, last: self._on_text_scrolled(
+                scrollbar, first, last
+            ),
+            xscrollcommand=horizontal.set,
+        )
+        self.line_numbers.grid(row=0, column=0, sticky="ns")
+        self.text_widget.grid(row=0, column=1, sticky="nsew")
+        scrollbar.grid(row=0, column=2, sticky="ns")
+        horizontal.grid(row=1, column=1, sticky="ew")
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(1, weight=1)
+        for tag in TAGS:
+            self.text_widget.tag_configure(
+                tag,
+                foreground=TAG_COLOURS[tag],
+                font=self._fonts.get(tag, normal),
+            )
+        self.text_widget.tag_configure(
+            "error_line", background=ERROR_BACKGROUND
+        )
+        self.text_widget.tag_lower("error_line")
+        self.text_widget.bind("<Tab>", self._on_tab)
+        self.text_widget.bind("<Return>", self._on_return)
+        for event in CHANGE_EVENTS:
+            self.text_widget.bind(
+                event, lambda _event: self._schedule_refresh(), add="+"
+            )
+        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.line_numbers.bind(event, lambda _event: "break")
+
+    def _apply_read_only(self) -> None:
+        """Set the text widget's state from the read-only flag."""
+        self.text_widget.configure(
+            state="disabled" if self._read_only else "normal"
+        )
+
+    def _scroll_both(self, *arguments: str) -> None:
+        """Scroll the text from the scrollbar; the numbers follow."""
+        self.text_widget.yview(*arguments)
+
+    def _on_text_scrolled(
+        self, scrollbar: ttk.Scrollbar, first: float, last: float
+    ) -> None:
+        """Move the scrollbar and keep the line numbers aligned."""
+        scrollbar.set(first, last)
+        self.line_numbers.yview_moveto(first)
+
+    def _on_tab(self, _event: object) -> str:
+        """Indent with spaces instead of a tab character."""
+        self.insert_indent()
+        return "break"
+
+    def _on_return(self, _event: object) -> str:
+        """Keep the indentation on the new line."""
+        self.new_line_with_indent()
+        return "break"
+
+    def _schedule_refresh(self) -> None:
+        """Refresh a moment after the last change."""
+        if self._timer is not None:
+            self.after_cancel(self._timer)
+        self._timer = self.after(REFRESH_DELAY_MS, self.refresh_now)
+
+    def _update_line_numbers(self) -> None:
+        """Show one number per line of text."""
+        count = int(self.text_widget.index("end-1c").split(".")[0])
+        numbers = "\n".join(str(number) for number in range(1, count + 1))
+        if self.line_numbers.get("1.0", "end-1c") == numbers:
+            return
+        self.line_numbers.configure(state="normal")
+        self.line_numbers.delete("1.0", "end")
+        self.line_numbers.insert("1.0", numbers, "right")
+        self.line_numbers.configure(state="disabled")
+        self.line_numbers.yview_moveto(self.text_widget.yview()[0])
+
+    def _highlight(self) -> None:
+        """Colour the whole text again."""
+        for tag in TAGS:
+            self.text_widget.tag_remove(tag, "1.0", "end")
+        for span in highlight_spans(self.text):
+            self.text_widget.tag_add(
+                span.tag,
+                f"{span.start[0]}.{span.start[1]}",
+                f"{span.end[0]}.{span.end[1]}",
+            )
+
+
+def _editor_fonts() -> dict[str, tkfont.Font]:
+    """The fixed-width font, and its italic and bold variants."""
+    normal = tkfont.nametofont("TkFixedFont").copy()
+    italic = normal.copy()
+    italic.configure(slant="italic")
+    bold = normal.copy()
+    bold.configure(weight="bold")
+    return {"normal": normal, "comment": italic, "definition": bold}
