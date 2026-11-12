@@ -151,6 +151,11 @@ The main window is a `ttk.Notebook` with tabs. The **Match Viewer** tab opens wh
 - Buttons: **New bot** (from a template), **Copy** (makes a user copy of the selected bot, asks for a name), **Save**, **Rename**, **Delete** (user bots only) and **Check**.
 - **Check** compiles the code, loads it in a separate process and checks whether there is a class that satisfies the `Bot` protocol. The error is shown below the editor, and the line is **highlighted with a red background**.
 - User bots are `.py` files in the `user_bots/` folder. The bot's name is the file name. The folder is scanned at startup, so a bot saved once also shows up next time.
+- **Names** start with a letter and have only letters, digits and `_` (at most 40 characters). A name may not be taken already or equal a built-in bot's name (ignoring case), so a bot file can never end up outside `user_bots/`. The folder is the user's data and is not part of the repository (`.gitignore`), like `arena.db`.
+- **Check uses the text in the editor**, saved or not, and never runs it in the window's process: it is compiled first (syntax errors are shown at once), then loaded in a separate process exactly as for a match. Checking runs in the background, so the window keeps working.
+- **Unsaved changes** are marked with `*` in the title. Choosing another bot, New, Copy and closing the window ask whether to save them (Yes / No / Cancel).
+- **Copy** of a built-in bot removes the lines that register it as built-in and gives the class the new name, so the copy loads like any user bot.
+- **New bot** starts from a short template that already plays (it collects the nearest crystal and brings it home).
 
 ### 5.4 History
 - A table (`ttk.Treeview`) of **all** played matches: date, mode, bots, seed, result, number of turns. It is sorted by clicking a header and filtered by bot and mode.

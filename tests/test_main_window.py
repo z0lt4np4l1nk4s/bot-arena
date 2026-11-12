@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from applications import add_broken_bot, make_application, wait_for
+from arena.bots.library import TEMPLATE
 from arena.bots.source import BotSource
 from arena.gui.main_window import MainWindow
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
@@ -157,6 +158,56 @@ class MainWindowTest(unittest.TestCase):
         window.show_tab(window.history_tab)
         self.root.update()
         self.assertEqual(len(window.history_tab.table.get_children()), 1)
+
+    def test_tabs_are_in_spec_order(self) -> None:
+        window = self.open_window()
+        self.assertEqual(
+            window.tab_titles, ["Play", "Match Viewer", "Editor", "History"]
+        )
+
+    def test_new_bot_appears_in_play_tab(self) -> None:
+        window = self.open_window()
+        with mock.patch(
+            "arena.gui.editor_tab.simpledialog.askstring",
+            return_value="fresh_bot",
+        ):
+            window.editor_tab.new_button.invoke()
+        self.assertIn("fresh_bot", window.play_tab.blue_combo.cget("values"))
+
+    def write_unsaved_bot(self, window: MainWindow) -> None:
+        """Create a bot in the Editor tab and change it without saving."""
+        self.application.library.create("draft", "x = 1\n")
+        window.editor_tab.refresh()
+        window.editor_tab.select_bot("draft")
+        window.editor_tab.editor.text_widget.insert("end", "y = 2\n")
+
+    def test_closing_with_unsaved_changes_asks(self) -> None:
+        window = self.open_window()
+        self.write_unsaved_bot(window)
+        ask = "arena.gui.editor_tab.messagebox.askyesnocancel"
+        with mock.patch(ask, return_value=None):
+            window.close()
+        self.root.update()
+        self.assertFalse(window.closed)
+        with mock.patch(ask, return_value=False):
+            window.close()
+        self.assertTrue(wait_for(lambda: window.closed, 5, self.root.update))
+        self.assertEqual(self.application.library.read("draft"), "x = 1\n")
+
+    def test_check_from_the_window_uses_a_real_process(self) -> None:
+        window = self.open_window()
+        self.application.library.create("checked", TEMPLATE)
+        editor = window.editor_tab
+        editor.refresh()
+        editor.select_bot("checked")
+        editor.check_button.invoke()
+
+        def message() -> str:
+            return str(editor.message_label.cget("text"))
+
+        self.assertTrue(
+            wait_for(lambda: "ready" in message(), 15, self.root.update)
+        )
 
 
 if __name__ == "__main__":

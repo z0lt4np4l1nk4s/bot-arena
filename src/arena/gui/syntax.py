@@ -60,16 +60,19 @@ def highlight_spans(source: str) -> list[Span]:
     """
     spans: list[Span] = []
     previous_name = ""
+    after_dot = False
     tokens = tokenize.generate_tokens(io.StringIO(source).readline)
     try:
         for token in tokens:
-            tag = _tag_of(token, previous_name)
+            tag = None if after_dot else _tag_of(token, previous_name)
             if tag is not None:
                 spans.append(Span(tag, token.start, token.end))
             if token.type == tokenize.NAME:
                 previous_name = token.string
             elif token.type not in {tokenize.NL, tokenize.COMMENT}:
                 previous_name = ""
+            # An attribute (``state.map``) is never a keyword or built-in.
+            after_dot = token.type == tokenize.OP and token.string == "."
     except (tokenize.TokenError, SyntaxError):
         # Unfinished code: keep what was found before the problem. An
         # IndentationError is a SyntaxError too.

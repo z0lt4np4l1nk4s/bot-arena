@@ -142,4 +142,25 @@
 - [ ] **Step 3: Implement**; update the spec.
 - [ ] **Step 4: Run** the whole suite; expected: pass. By hand: write a bot from the template, break it (syntax error, then an error at import), check, fix, save, play it against Easy, copy Hard, rename and delete.
 - [ ] **Step 5: Commit point C**: `add the bot editor to the window`
+
+---
+
+### Task 6: Code completion (added at the user's request)
+
+**Files:**
+- Create: `src/arena/gui/completion.py`, `src/arena/gui/completion_popup.py`
+- Modify: `src/arena/gui/code_editor.py` (open the popup after `.` and on Ctrl+Space)
+- Test: `tests/test_completion.py`, `tests/test_completion_popup.py`
+
+**Interfaces:**
+- Produces (pure, no tkinter, in `completion.py`):
+  - `@dataclass(frozen=True) class Completion`: `text: str`, `detail: str` (a signature or the first line of the docstring).
+  - `completions(source: str, line: int, column: int) -> list[Completion]`: looks at the word before the cursor. After a dot, the expression before it is resolved through a fixed table of what a bot sees: `state` → `BotState`, `state.me` → `PlayerState`, `state.opponent` → `OpponentView`, `state.map` → `GameMap`, `state.rules` → `Rules`, `Action` → its constructors, `Direction` → its members, `Position` → its fields; simple assignments in the file (`me = state.me`) are followed one level. Members come from the dataclass fields and public methods and properties (introspection). Without a dot: keywords, built-ins, the names `arena.api` exports and the names already used in the file. Only names that start with the typed part (ignoring case) are listed, sorted, at most 50.
+- Produces in `completion_popup.py`: `class CompletionPopup`: a borderless `tk.Toplevel` with a `Listbox` and a detail line under the cursor; Up/Down choose, Enter or Tab insert the rest of the word, Escape or clicking elsewhere closes it, typing filters it again.
+
+- [ ] **Step 1: Write the failing tests**: `test_members_of_state`, `test_members_of_state_me`, `test_action_constructors_with_signatures`, `test_direction_members`, `test_assignment_is_followed` (`me = state.me` then `me.`), `test_prefix_filters_ignoring_case`, `test_names_without_a_dot` (keywords, `len`, `next_step`, and a name defined in the file), `test_unknown_object_gives_nothing`, `test_broken_code_does_not_raise`; popup (hidden root): `test_dot_opens_the_popup`, `test_enter_inserts_the_choice`, `test_escape_closes`, `test_typing_filters`, `test_read_only_editor_has_no_popup`.
+- [ ] **Step 2: Run**; expected: import errors.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** the whole suite; expected: pass. By hand: type `state.me.` and `Action.` in a new bot.
+- [ ] **Step 5: Commit point D**: `suggest names while writing a bot`
 - [ ] **Step 6:** Final review (reviewer agent on the whole plan), fix pass with a failing test per fix, ledger to `../docs/notes/plan-05-ledger.md`, update `../docs/notes/status.md` and `../docs/ai-contributions.md`, ask the user before pushing.

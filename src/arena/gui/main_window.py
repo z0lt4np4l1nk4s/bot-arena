@@ -1,4 +1,4 @@
-"""The main window: a notebook with the Play, Match Viewer and History tabs.
+"""The main window: Play, Match Viewer, Editor and History tabs.
 
 Matches run in a background thread; the window polls their events every
 50 ms with ``after`` and is the only code that touches tkinter, always on
@@ -14,6 +14,7 @@ from typing import Final
 
 from arena.application import Application
 from arena.bots.source import BotSource
+from arena.gui.editor_tab import EditorTab
 from arena.gui.formatting import result_text
 from arena.gui.history_tab import HistoryTab
 from arena.gui.match_session import MatchSession, find_saved_match_id
@@ -21,6 +22,7 @@ from arena.gui.match_viewer import MatchViewer
 from arena.gui.play_tab import PlayTab
 from arena.gui.sounds import SoundEffects
 from arena.model.state import ModeKind
+from arena.runtime.bot_check import CheckResult, check_bot_text
 from arena.runtime.observers import (
     MatchEvent,
     MatchFailed,
@@ -81,8 +83,15 @@ class MainWindow:
             self.open_match,
             self._on_deleted,
         )
+        self.editor_tab = EditorTab(
+            self.notebook,
+            application.library,
+            self._check_bot,
+            self.play_tab.refresh_bots,
+        )
         self.notebook.add(self.play_tab, text="Play")
         self.notebook.add(self.viewer, text="Match Viewer")
+        self.notebook.add(self.editor_tab, text="Editor")
         self.notebook.add(self.history_tab, text="History")
         self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
         window.protocol("WM_DELETE_WINDOW", self.close)
@@ -125,9 +134,24 @@ class MainWindow:
         """Bring ``tab`` to the front."""
         self.notebook.select(tab)  # type: ignore[no-untyped-call]
 
+    @property
+    def tab_titles(self) -> list[str]:
+        """The titles of the tabs, in order."""
+        # Typeshed leaves Notebook.tabs and Notebook.tab unannotated.
+        notebook = self.notebook
+        tabs = notebook.tabs()  # type: ignore[no-untyped-call]
+        return [
+            str(notebook.tab(tab, "text"))  # type: ignore[no-untyped-call]
+            for tab in tabs
+        ]
+
     def close(self) -> None:
-        """Stop a running match, wait for it, then destroy the window."""
-        if self._closing:
+        """Stop a running match, wait for it, then destroy the window.
+
+        Unsaved changes in the Editor are offered for saving first; on
+        Cancel the window stays open.
+        """
+        if self._closing or not self.editor_tab.confirm_discard():
             return
         self._closing = True
         self.session.stop()
@@ -194,6 +218,10 @@ class MainWindow:
         messagebox.showerror(
             "The match could not start", event.message, parent=self.window
         )
+
+    def _check_bot(self, name: str, text: str) -> CheckResult:
+        """Check a bot with the application's rules (in a worker thread)."""
+        return check_bot_text(name, text, self.application.settings.rules)
 
     def _on_deleted(self, match_id: int) -> None:
         """A match was deleted; stop showing it if it is open."""

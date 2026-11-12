@@ -76,6 +76,9 @@ class HighlightSpansTest(unittest.TestCase):
     def test_stray_tab_and_odd_characters_do_not_raise(self) -> None:
         highlight_spans("x = 1\n\tif x: $ ? `\n")
 
+    def test_attributes_are_not_builtins(self) -> None:
+        self.assertEqual(highlight_spans("size = state.map.size + x.len"), [])
+
     def test_empty_text(self) -> None:
         self.assertEqual(highlight_spans(""), [])
 
