@@ -79,6 +79,12 @@ class ApplicationTest(unittest.TestCase):
         names = [source.name for source in self.application.bot_sources()]
         self.assertEqual(names, ["Easy", "Hard", "Medium", "a_bot"])
 
+    def test_library_manages_the_user_bots_folder(self) -> None:
+        self.assertEqual(self.application.library.folder, self.user_bots)
+        self.application.library.create("b_bot", BOT_FILE)
+        names = [source.name for source in self.application.bot_sources()]
+        self.assertEqual(names, ["Easy", "Hard", "Medium", "a_bot", "b_bot"])
+
     def test_created_match_is_saved_after_running(self) -> None:
         runner = self.application.create_match(
             ModeKind.DUEL,

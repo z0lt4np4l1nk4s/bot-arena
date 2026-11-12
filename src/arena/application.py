@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from arena.bots.library import UserBotLibrary
 from arena.bots.registry import builtin_bots
 from arena.bots.source import BotSource
 from arena.engine.modes import GameMode
@@ -61,6 +62,7 @@ class Application:
             if repository is not None
             else SqliteMatchRepository(settings.database)
         )
+        self.library = UserBotLibrary(settings.user_bots_folder)
         self._logging_configured = False
 
     def configure(self) -> None:
@@ -71,9 +73,11 @@ class Application:
     def bot_sources(self) -> list[BotSource]:
         """The built-in bots, then every user bot file, by name."""
         builtins = [BotSource.builtin(name) for name in sorted(builtin_bots())]
-        folder = self.settings.user_bots_folder
-        files = sorted(folder.glob("*.py")) if folder.is_dir() else []
-        return [*builtins, *(BotSource.from_file(path) for path in files)]
+        users = (
+            BotSource.from_file(self.library.path_of(name))
+            for name in self.library.names()
+        )
+        return [*builtins, *users]
 
     def create_match(
         self,

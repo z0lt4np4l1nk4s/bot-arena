@@ -6,3 +6,4 @@ arena.db
 arena.log
 .vscode/
 .ruff_cache/
+user_bots/

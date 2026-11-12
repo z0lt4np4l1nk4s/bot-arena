@@ -39,3 +39,7 @@ class BotLoadError(ArenaError):
         super().__init__(f"{message}{suffix}")
         self.reason = message
         self.line = line
+
+
+class BotFileError(ArenaError):
+    """Raised when a user bot file cannot be created, renamed or found."""
