@@ -17,7 +17,7 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
-from typing import Final
+from typing import Final, Protocol
 
 from arena.engine.modes import GameMode
 from arena.model.actions import Action
@@ -40,6 +40,13 @@ DEFAULT_SAFETY_MARGIN_SECONDS: Final = (
 )
 
 logger: Final = get_logger("runtime")
+
+
+class StopSignal(Protocol):
+    """Anything that says whether to stop: a thread or process event."""
+
+    def is_set(self) -> bool:
+        """Whether the match should end now."""
 
 
 class MatchRunner:
@@ -79,7 +86,7 @@ class MatchRunner:
         return MatchHandle(self, seed)
 
     def run(
-        self, seed: int, stop_event: threading.Event | None = None
+        self, seed: int, stop_event: StopSignal | None = None
     ) -> RecordedMatch:
         """Play the match to its end (or until ``stop_event`` is set).
 
@@ -96,7 +103,7 @@ class MatchRunner:
         return asyncio.run(self.run_async(seed, stop_event))
 
     async def run_async(
-        self, seed: int, stop_event: threading.Event | None = None
+        self, seed: int, stop_event: StopSignal | None = None
     ) -> RecordedMatch:
         """Play the match inside an already running event loop.
 
@@ -133,7 +140,7 @@ class MatchRunner:
     async def _play(
         self,
         seed: int,
-        stop_event: threading.Event | None,
+        stop_event: StopSignal | None,
         executor: ThreadPoolExecutor,
     ) -> RecordedMatch:
         """The turn loop."""

@@ -270,12 +270,18 @@ class SeriesTab(ttk.Frame):
         )
 
     def _finish(self, run: SeriesRun, summary: SeriesSummary) -> None:
-        """The series ended: save it unless it was stopped."""
+        """The series ended: save it unless it was stopped or incomplete."""
         self._run = None
         self._set_running(False)
         problems = (
             f" {len(run.failures)} matches failed." if run.failures else ""
         )
+        if run.failures and not run.stopped:
+            # Not every seed was played from both sides: not a fair result.
+            self._show_message(
+                f"The series is not saved:{problems}", ERROR_COLOUR
+            )
+            return
         if run.stopped:
             self._show_message(
                 f"The series was stopped after {summary.matches} matches "
@@ -285,10 +291,7 @@ class SeriesTab(ttk.Frame):
             return
         self.repository.save_series(summary)
         self.refresh_history()
-        self._show_message(
-            f"Series finished and saved.{problems}",
-            ERROR_COLOUR if problems else INFO_COLOUR,
-        )
+        self._show_message("Series finished and saved.", INFO_COLOUR)
 
     def _show_progress(self, run: SeriesRun) -> None:
         """The progress bar and the "12 / 20 matches" text."""

@@ -24,13 +24,18 @@ from arena.model.side import Side
 from arena.rules import Rules
 from arena.runtime.bot_process import BotProcess
 from arena.runtime.clients import BotClient, InProcessBotClient
-from arena.runtime.match_runner import MatchRunner
+from arena.runtime.match_runner import MatchRunner, StopSignal
 from arena.storage.records import BotSummary, RecordedMatch, SeriesSummary
 from arena.utilities.logger import get_logger
 
 MOST_WORKERS: Final = 8
 
 logger: Final = get_logger("runtime")
+
+# The stop signal of the series this worker process plays for, set by the
+# pool's initializer. A worker plays one match at a time, so one signal per
+# process is enough; in the window's own process the list stays empty.
+_worker_stop_signal: list[StopSignal] = []
 
 
 @dataclass(frozen=True)
@@ -112,8 +117,9 @@ def play_series_match(job: SeriesJob) -> SeriesMatchResult:
         Side.BLUE: _client(job.blue, job.rules),
         Side.RED: _client(job.red, job.rules),
     }
+    stop = _worker_stop_signal[0] if _worker_stop_signal else None
     try:
-        match = MatchRunner(duel, clients).run(job.seed)
+        match = MatchRunner(duel, clients).run(job.seed, stop)
     finally:
         # A worker plays many maps; their cached paths are not needed again.
         distances_from.cache_clear()
@@ -222,10 +228,20 @@ def default_workers() -> int:
     return max(1, min(processors - 1, MOST_WORKERS))
 
 
-def _process_pool(workers: int) -> Executor:
-    """Worker processes started fresh (spawn), the same on every system."""
+def _remember_stop_signal(signal: StopSignal) -> None:
+    """Keep the series' stop signal in this worker process."""
+    _worker_stop_signal[:] = [signal]
+
+
+def _process_pool(workers: int, signal: StopSignal) -> Executor:
+    """Worker processes started fresh (spawn) that know the stop signal."""
     context = multiprocessing.get_context("spawn")
-    return ProcessPoolExecutor(workers, mp_context=context)
+    return ProcessPoolExecutor(
+        workers,
+        mp_context=context,
+        initializer=_remember_stop_signal,
+        initargs=(signal,),
+    )
 
 
 class SeriesRun:
@@ -257,18 +273,24 @@ class SeriesRun:
         self.failures: list[str] = []
         self.stopped = False
         self._workers = workers if workers is not None else default_workers()
-        self._executor_factory = executor_factory or _process_pool
+        # Set by stop(): running matches end after their current turn.
+        self._stop_signal = multiprocessing.get_context("spawn").Event()
+        self._executor_factory = executor_factory or (
+            lambda count: _process_pool(count, self._stop_signal)
+        )
         self._executor: Executor | None = None
         self._futures: list[Future[SeriesMatchResult]] = []
         self._done: queue.Queue[Future[SeriesMatchResult]] = queue.Queue()
+        # Counted when taken out of the queue: a future is marked done a
+        # moment before its result reaches the queue.
+        self._collected = 0
         self._lock = threading.Lock()
 
     @property
     def is_running(self) -> bool:
         """Whether a match is still being played or waits to be polled."""
         with self._lock:
-            waiting = any(not future.done() for future in self._futures)
-        return waiting or not self._done.empty()
+            return self._collected < len(self._futures)
 
     def start(self) -> None:
         """Hand every job to the workers."""
@@ -289,6 +311,8 @@ class SeriesRun:
                 future = self._done.get_nowait()
             except queue.Empty:
                 break
+            with self._lock:
+                self._collected += 1
             if future.cancelled():
                 continue
             self.finished += 1
@@ -303,8 +327,12 @@ class SeriesRun:
         return results
 
     def stop(self) -> None:
-        """Cancel the matches that have not started; never waits."""
+        """Cancel waiting matches and end running ones; never waits.
+
+        Running matches end after their current turn.
+        """
         self.stopped = True
+        self._stop_signal.set()
         with self._lock:
             for future in self._futures:
                 future.cancel()

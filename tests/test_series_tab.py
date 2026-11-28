@@ -104,6 +104,16 @@ class SeriesTabTest(unittest.TestCase):
         self.assertEqual(saved[0].matches, 10)
         self.assertEqual(len(self.tab.history_table.get_children()), 1)
 
+    def test_series_with_failed_matches_is_not_saved(self) -> None:
+        self.tab._sources["Nobody"] = BotSource.builtin("Nobody")
+        self.tab.first_combo.set("Nobody")
+        self.set_matches("10")
+        self.tab.start_button.invoke()
+        self.assertTrue(self.run_to_the_end())
+        self.assertEqual(self.repository.list_series(), [])
+        self.assertIn("not saved", self.message())
+        self.assertIn("10 matches failed", self.message())
+
     def test_stop_from_the_tab_saves_nothing(self) -> None:
         self.set_matches("200")
         self.tab.start_button.invoke()
