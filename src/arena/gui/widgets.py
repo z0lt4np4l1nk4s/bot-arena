@@ -6,6 +6,7 @@ look the same on every system and need no images.
 
 import tkinter as tk
 from collections.abc import Callable, Sequence
+from tkinter import ttk
 from typing import Final, Literal
 
 from arena.gui.icons import IconName, draw_icon
@@ -23,6 +24,26 @@ MENU_WIDTH: Final = 200
 MENU_ICON_SIZE: Final = 22
 
 StripeSide = Literal["top", "left", "right"]
+
+
+def is_digits(text: str, longest: int) -> bool:
+    """Whether ``text`` may stand in a number field: digits only.
+
+    >>> is_digits("42", 19), is_digits("", 19), is_digits("4.2", 19)
+    (True, True, False)
+    """
+    if len(text) > longest:
+        return False
+    return text == "" or (text.isascii() and text.isdigit())
+
+
+def accept_only_digits(entry: ttk.Entry, longest: int) -> None:
+    """Let ``entry`` take only digits, at most ``longest`` of them.
+
+    Typing or pasting anything else is refused at once.
+    """
+    command = entry.register(lambda proposed: is_digits(proposed, longest))
+    entry.configure(validate="key", validatecommand=(command, "%P"))
 
 
 class SegmentedSwitch(tk.Frame):

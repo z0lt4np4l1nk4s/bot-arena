@@ -60,6 +60,13 @@ class PlayTabTest(unittest.TestCase):
         self.tab.seed_entry.delete(0, "end")
         self.tab.seed_entry.insert(0, text)
 
+    def test_seed_field_takes_only_digits(self) -> None:
+        self.set_seed("")
+        self.tab.seed_entry.insert(0, "12a-3.4")
+        self.assertEqual(self.tab.seed_entry.get(), "")
+        self.tab.seed_entry.insert(0, "1234")
+        self.assertEqual(self.tab.seed_entry.get(), "1234")
+
     def test_seed_row_controls_have_one_height(self) -> None:
         self.tab.update_idletasks()
         heights = {

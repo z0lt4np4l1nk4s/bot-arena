@@ -20,7 +20,7 @@ from arena.gui.formatting import (
     series_result_text,
 )
 from arena.gui.history_table import short_date
-from arena.gui.play_tab import parse_seed
+from arena.gui.play_tab import SEED_DIGITS, parse_seed
 from arena.gui.theme import (
     HEADING_FONT,
     MIDNIGHT,
@@ -28,7 +28,7 @@ from arena.gui.theme import (
     SIDE_LIGHT_COLOURS,
     SMALL_FONT,
 )
-from arena.gui.widgets import Card
+from arena.gui.widgets import Card, accept_only_digits
 from arena.model.side import Side
 from arena.runtime.series import SeriesMatchResult, SeriesRun, summarize
 from arena.storage.records import BotSummary, SeriesSummary
@@ -301,6 +301,7 @@ class SeriesTab(ttk.Frame):
         seed = Card(settings, "Start seed")
         seed.pack(side="left", padx=(0, 10))
         self.seed_entry = ttk.Entry(seed.body, width=12)
+        accept_only_digits(self.seed_entry, SEED_DIGITS)
         self.seed_entry.pack(side="left")
         self.random_button = ttk.Button(
             seed.body,

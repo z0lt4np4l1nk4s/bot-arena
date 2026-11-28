@@ -14,11 +14,12 @@ from typing import Final
 from arena.bots.source import BotSource
 from arena.gui.formatting import bot_label, solo_record_text
 from arena.gui.theme import MIDNIGHT
-from arena.gui.widgets import Card, SegmentedSwitch
+from arena.gui.widgets import Card, SegmentedSwitch, accept_only_digits
 from arena.model.state import ModeKind
 from arena.storage.records import SoloRecord
 
 LARGEST_SEED: Final = 2**63 - 1
+SEED_DIGITS: Final = len(str(LARGEST_SEED))
 RANDOM_SEED_LIMIT: Final = 1_000_000
 DEFAULT_BLUE: Final = "Medium (built-in)"
 DEFAULT_RED: Final = "Easy (built-in)"
@@ -191,6 +192,7 @@ class PlayTab(ttk.Frame):
         self.seed_entry = ttk.Entry(
             row, width=22, textvariable=self.seed_variable
         )
+        accept_only_digits(self.seed_entry, SEED_DIGITS)
         self.seed_entry.pack(side="left")
         self.random_button = ttk.Button(
             row,

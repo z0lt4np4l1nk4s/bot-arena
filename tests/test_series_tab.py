@@ -95,6 +95,13 @@ class SeriesTabTest(unittest.TestCase):
         self.assertEqual(first.stripe_colour, MIDNIGHT.blue)
         self.assertEqual(second.stripe_colour, MIDNIGHT.red)
 
+    def test_seed_field_takes_only_digits(self) -> None:
+        self.tab.seed_entry.delete(0, "end")
+        self.tab.seed_entry.insert(0, "x9")
+        self.assertEqual(self.tab.seed_entry.get(), "")
+        self.tab.seed_entry.insert(0, "99")
+        self.assertEqual(self.tab.seed_entry.get(), "99")
+
     def test_seed_card_is_not_taller_than_the_others(self) -> None:
         self.root.update_idletasks()
         heights = [card.winfo_reqheight() for card in self.tab.settings_cards]

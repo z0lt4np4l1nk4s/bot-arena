@@ -4,7 +4,7 @@ import unittest
 
 from arena.gui.icons import IconName
 from arena.gui.theme import MIDNIGHT
-from arena.gui.widgets import Card, SegmentedSwitch, SideMenu
+from arena.gui.widgets import Card, SegmentedSwitch, SideMenu, is_digits
 from gui_support import click, hidden_root
 
 
@@ -48,6 +48,21 @@ class SegmentedSwitchTest(unittest.TestCase):
         )
         self.assertEqual(switch.selected, "Solo")
         self.assertEqual(self.changes, [])
+
+
+class DigitsOnlyTest(unittest.TestCase):
+    def test_only_whole_numbers_up_to_the_length(self) -> None:
+        for text, allowed in (
+            ("", True),
+            ("0", True),
+            ("1234567890123456789", True),
+            ("12345678901234567890", False),
+            ("12a", False),
+            ("-1", False),
+            ("²", False),
+        ):
+            with self.subTest(text=text):
+                self.assertIs(is_digits(text, 19), allowed)
 
 
 class CardTest(unittest.TestCase):
