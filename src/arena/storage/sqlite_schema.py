@@ -6,7 +6,9 @@ SQL, for example the average thinking time of a bot.
 
 from typing import Final
 
-SCHEMA_VERSION: Final = 2
+SCHEMA_VERSION: Final = 3
+# Files from older versions hold matches of older rules and are emptied.
+OLDEST_KEPT_VERSION: Final = 2
 
 CREATE_STATEMENTS: Final[tuple[str, ...]] = (
     """
@@ -112,6 +114,30 @@ CREATE_STATEMENTS: Final[tuple[str, ...]] = (
         turns_used INTEGER NOT NULL,
         bot TEXT NOT NULL,
         played_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS series (
+        id INTEGER PRIMARY KEY,
+        played_at TEXT NOT NULL,
+        matches INTEGER NOT NULL,
+        start_seed INTEGER NOT NULL,
+        first_bot TEXT NOT NULL,
+        first_wins INTEGER NOT NULL,
+        first_losses INTEGER NOT NULL,
+        first_draws INTEGER NOT NULL,
+        first_average_delivered REAL NOT NULL,
+        first_average_thinking_ms REAL NOT NULL,
+        first_errors INTEGER NOT NULL,
+        first_timeouts INTEGER NOT NULL,
+        second_bot TEXT NOT NULL,
+        second_wins INTEGER NOT NULL,
+        second_losses INTEGER NOT NULL,
+        second_draws INTEGER NOT NULL,
+        second_average_delivered REAL NOT NULL,
+        second_average_thinking_ms REAL NOT NULL,
+        second_errors INTEGER NOT NULL,
+        second_timeouts INTEGER NOT NULL
     )
     """,
     "CREATE INDEX IF NOT EXISTS matches_by_time ON matches(played_at)",

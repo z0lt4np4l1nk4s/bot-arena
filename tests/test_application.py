@@ -108,6 +108,19 @@ class ApplicationTest(unittest.TestCase):
         runner.run(5)
         self.assertEqual(observer.saved_when_finished, 1)
 
+    def test_create_series_uses_the_rules(self) -> None:
+        run = self.application.create_series(
+            BotSource.builtin("Medium"), BotSource.builtin("Easy"), 4, 9
+        )
+        self.assertEqual(run.total, 4)
+        self.assertEqual([job.seed for job in run.jobs], [9, 9, 10, 10])
+        self.assertTrue(
+            all(
+                job.rules is self.application.settings.rules
+                for job in run.jobs
+            )
+        )
+
     def test_injected_repository_is_used(self) -> None:
         self.assertIs(self.application.repository, self.repository)
 

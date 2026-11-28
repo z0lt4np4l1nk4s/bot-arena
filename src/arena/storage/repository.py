@@ -9,11 +9,16 @@ from abc import ABC, abstractmethod
 from dataclasses import replace
 
 from arena.model.state import ModeKind
-from arena.storage.records import MatchSummary, RecordedMatch, SoloRecord
+from arena.storage.records import (
+    MatchSummary,
+    RecordedMatch,
+    SeriesSummary,
+    SoloRecord,
+)
 
 
 class MatchRepository(ABC):
-    """Stores finished matches and the best solo result per seed."""
+    """Stores finished matches, the best solo results and series."""
 
     @abstractmethod
     def save_match(self, match: RecordedMatch) -> int:
@@ -58,6 +63,18 @@ class MatchRepository(ABC):
     def solo_records(self) -> list[SoloRecord]:
         """Return every solo record, ordered by seed."""
 
+    @abstractmethod
+    def save_series(self, summary: SeriesSummary) -> int:
+        """Store a finished series and return its new id."""
+
+    @abstractmethod
+    def list_series(self) -> list[SeriesSummary]:
+        """Return every stored series, newest first."""
+
+    @abstractmethod
+    def delete_series(self, series_id: int) -> None:
+        """Remove a stored series."""
+
     def close(self) -> None:  # noqa: B027 - optional hook, empty on purpose
         """Release resources; storage without any does nothing."""
 
@@ -69,6 +86,7 @@ class InMemoryMatchRepository(MatchRepository):
         """Start empty."""
         self._matches: dict[int, RecordedMatch] = {}
         self._solo: dict[int, SoloRecord] = {}
+        self._series: dict[int, SeriesSummary] = {}
         self._next_id = 1
 
     def save_match(self, match: RecordedMatch) -> int:
@@ -118,3 +136,22 @@ class InMemoryMatchRepository(MatchRepository):
     def solo_records(self) -> list[SoloRecord]:
         """Return all records by seed."""
         return [self._solo[seed] for seed in sorted(self._solo)]
+
+    def save_series(self, summary: SeriesSummary) -> int:
+        """Store a series under the next free id."""
+        series_id = self._next_id
+        self._next_id += 1
+        self._series[series_id] = replace(summary, series_id=series_id)
+        return series_id
+
+    def list_series(self) -> list[SeriesSummary]:
+        """Return the series, newest first."""
+        return sorted(
+            self._series.values(),
+            key=lambda summary: (summary.played_at, summary.series_id or 0),
+            reverse=True,
+        )
+
+    def delete_series(self, series_id: int) -> None:
+        """Remove a series if it exists."""
+        self._series.pop(series_id, None)

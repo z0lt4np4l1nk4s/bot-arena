@@ -33,16 +33,32 @@ from arena.model.state import (
     Trap,
 )
 from arena.storage.records import (
+    BotSummary,
     MatchSummary,
     RecordedMatch,
+    SeriesSummary,
     SoloRecord,
     TurnRecord,
 )
 from arena.storage.repository import MatchRepository
-from arena.storage.sqlite_schema import CREATE_STATEMENTS, SCHEMA_VERSION
+from arena.storage.sqlite_schema import (
+    CREATE_STATEMENTS,
+    OLDEST_KEPT_VERSION,
+    SCHEMA_VERSION,
+)
 
 Row: TypeAlias = tuple[object, ...]
 
+_BOT_COLUMNS: Final = (
+    "bot, wins, losses, draws, average_delivered, average_thinking_ms, "
+    "errors, timeouts"
+)
+_SERIES_COLUMNS: Final = (
+    "id, played_at, matches, start_seed, "
+    + ", ".join(f"first_{name}" for name in _BOT_COLUMNS.split(", "))
+    + ", "
+    + ", ".join(f"second_{name}" for name in _BOT_COLUMNS.split(", "))
+)
 _SUMMARY_COLUMNS = (
     "id, played_at, mode, seed, blue_bot, red_bot, winner, "
     "blue_delivered, red_delivered, turns, solo_turns_used"
@@ -66,9 +82,9 @@ class SqliteMatchRepository(MatchRepository):
         Args:
             path: The database file, or ``":memory:"``.
 
-        A file written by an older version holds matches played with
-        older rules, which cannot be shown any more: its tables are
-        dropped and created again, empty.
+        A file written before version 2 holds matches played with older
+        rules, which cannot be shown any more: its tables are dropped and
+        created again, empty. A version 2 file only gets the new tables.
 
         Raises:
             SchemaVersionError: If a newer version wrote the file.
@@ -84,7 +100,7 @@ class SqliteMatchRepository(MatchRepository):
                 f"{SCHEMA_VERSION})"
             )
             raise SchemaVersionError(message)
-        if stored is not None and stored < SCHEMA_VERSION:
+        if stored is not None and stored < OLDEST_KEPT_VERSION:
             self._drop_tables()
         with self._transaction() as connection:
             connection.execute("PRAGMA foreign_keys = ON")
@@ -226,6 +242,40 @@ class SqliteMatchRepository(MatchRepository):
                 "ORDER BY seed"
             ).fetchall()
         return [_solo(row) for row in rows]
+
+    def save_series(self, summary: SeriesSummary) -> int:
+        """Store a series; every statistic has its own column."""
+        with self._transaction() as connection:
+            cursor = connection.execute(
+                f"INSERT INTO series ({_SERIES_COLUMNS[4:]}) "
+                f"VALUES ({', '.join('?' * 19)})",
+                (
+                    summary.played_at.isoformat(),
+                    summary.matches,
+                    summary.start_seed,
+                    *_bot_columns(summary.first),
+                    *_bot_columns(summary.second),
+                ),
+            )
+            series_id = cursor.lastrowid
+        if series_id is None:
+            message = "the database did not return the new series id"
+            raise RuntimeError(message)
+        return series_id
+
+    def list_series(self) -> list[SeriesSummary]:
+        """Return every series, newest first."""
+        with self._lock:
+            rows = self._connection.execute(
+                f"SELECT {_SERIES_COLUMNS} FROM series "
+                "ORDER BY played_at DESC, id DESC"
+            ).fetchall()
+        return [_series(row) for row in rows]
+
+    def delete_series(self, series_id: int) -> None:
+        """Remove a series."""
+        with self._transaction() as connection:
+            connection.execute("DELETE FROM series WHERE id = ?", (series_id,))
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
@@ -611,4 +661,47 @@ def _events(rows: list[tuple[object, ...]]) -> tuple[Event, ...]:
             reason=str(reason),
         )
         for _, kind, side, x, y, amount, reason in rows
+    )
+
+
+def _bot_columns(bot: BotSummary) -> Row:
+    """The eight columns of one bot's series statistics."""
+    return (
+        bot.name,
+        bot.wins,
+        bot.losses,
+        bot.draws,
+        _number(bot.average_delivered),
+        _number(bot.average_thinking_ms),
+        bot.errors,
+        bot.timeouts,
+    )
+
+
+def _series(row: tuple[object, ...]) -> SeriesSummary:
+    """Build a series summary from a row of ``_SERIES_COLUMNS``."""
+    series_id, played_at, matches, start_seed = row[:4]
+    return SeriesSummary(
+        series_id=_integer(series_id),
+        played_at=datetime.fromisoformat(str(played_at)),
+        matches=_integer(matches),
+        start_seed=_integer(start_seed),
+        first=_bot_summary(row[4:12]),
+        second=_bot_summary(row[12:20]),
+        stopped=False,
+    )
+
+
+def _bot_summary(columns: tuple[object, ...]) -> BotSummary:
+    """Build one bot's series statistics from its eight columns."""
+    name, wins, losses, draws, delivered, thinking, errors, timeouts = columns
+    return BotSummary(
+        name=str(name),
+        wins=_integer(wins),
+        losses=_integer(losses),
+        draws=_integer(draws),
+        average_delivered=float(str(delivered)),
+        average_thinking_ms=float(str(thinking)),
+        errors=_integer(errors),
+        timeouts=_integer(timeouts),
     )

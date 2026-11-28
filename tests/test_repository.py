@@ -15,9 +15,15 @@ from arena.errors import SchemaVersionError
 from arena.model.geometry import Position
 from arena.model.side import Side
 from arena.model.state import EventKind, ModeKind
-from arena.storage.records import RecordedMatch, SoloRecord
+from arena.storage.records import (
+    BotSummary,
+    RecordedMatch,
+    SeriesSummary,
+    SoloRecord,
+)
 from arena.storage.repository import InMemoryMatchRepository, MatchRepository
 from arena.storage.sqlite_repository import SqliteMatchRepository
+from arena.storage.sqlite_schema import SCHEMA_VERSION
 from recorded import record_match
 
 RECORDED: RecordedMatch = record_match()
@@ -66,6 +72,19 @@ def solo(seed: int, turns_used: int, bot: str = "Medium") -> SoloRecord:
     return SoloRecord(seed, turns_used, bot, datetime(2026, 11, 11, 9, 0))
 
 
+def series(day: int, first: str = "Hard") -> SeriesSummary:
+    """A finished series of 20 matches on the given day of November."""
+    return SeriesSummary(
+        series_id=None,
+        played_at=datetime(2026, 11, day, 10, 0),
+        matches=20,
+        start_seed=7,
+        first=BotSummary(first, 15, 3, 2, 6.5, 1.25, 0, 1),
+        second=BotSummary("Medium", 3, 15, 2, 4.0, 0.5, 2, 0),
+        stopped=False,
+    )
+
+
 class Contracts:
     """Holds the shared contract so unittest does not run it on its own."""
 
@@ -111,6 +130,27 @@ class Contracts:
             self.assertTrue(last.player(Side.BLUE).carrying_golden)
             self.assertTrue(last.player(Side.RED).delivered_golden)
             self.assertEqual(set(last.crystals), {Side.BLUE, Side.RED})
+
+        def test_series_can_be_saved_and_listed(self) -> None:
+            series_id = self.repository.save_series(series(3))
+            self.assertEqual(
+                self.repository.list_series(),
+                [dataclasses.replace(series(3), series_id=series_id)],
+            )
+
+        def test_series_list_is_newest_first(self) -> None:
+            self.repository.save_series(series(3, "Old"))
+            self.repository.save_series(series(9, "New"))
+            self.repository.save_series(series(5, "Middle"))
+            names = [s.first.name for s in self.repository.list_series()]
+            self.assertEqual(names, ["New", "Middle", "Old"])
+
+        def test_delete_series(self) -> None:
+            keep = self.repository.save_series(series(3, "Keep"))
+            gone = self.repository.save_series(series(4, "Gone"))
+            self.repository.delete_series(gone)
+            ids = [s.series_id for s in self.repository.list_series()]
+            self.assertEqual(ids, [keep])
 
         def test_ids_increase(self) -> None:
             first = self.repository.save_match(RECORDED)
@@ -267,7 +307,33 @@ class SqliteRepositoryTest(Contracts.Repository):
             version = connection.execute(
                 "SELECT value FROM metadata WHERE key = 'schema_version'"
             ).fetchone()[0]
-        self.assertEqual(version, "2")
+        self.assertEqual(version, str(SCHEMA_VERSION))
+
+    def test_version_two_keeps_matches_and_adds_series(self) -> None:
+        match_id = self.repository.save_match(RECORDED)
+        self.repository.close()
+        with contextlib.closing(sqlite3.connect(self.path)) as connection:
+            connection.execute("DROP TABLE series")
+            connection.execute(
+                "UPDATE metadata SET value = '2' WHERE key = 'schema_version'"
+            )
+            connection.commit()
+        reopened = SqliteMatchRepository(self.path)
+        self.addCleanup(reopened.close)
+        self.assertEqual(
+            [s.match_id for s in reopened.list_matches()], [match_id]
+        )
+        reopened.save_series(series(3))
+        self.assertEqual(len(reopened.list_series()), 1)
+
+    def test_series_values_are_queryable_with_sql(self) -> None:
+        self.repository.save_series(series(3))
+        with contextlib.closing(sqlite3.connect(self.path)) as connection:
+            row = connection.execute(
+                "SELECT first_bot, first_wins, second_average_delivered "
+                "FROM series"
+            ).fetchone()
+        self.assertEqual(row, ("Hard", 15, 4.0))
 
     def test_newer_schema_is_rejected(self) -> None:
         with sqlite3.connect(self.path) as connection:

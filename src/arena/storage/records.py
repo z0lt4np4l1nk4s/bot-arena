@@ -57,3 +57,40 @@ class SoloRecord:
     turns_used: int
     bot: str
     played_at: datetime
+
+
+@dataclass(frozen=True)
+class BotSummary:
+    """The statistics of one bot over a whole series."""
+
+    name: str
+    wins: int
+    losses: int
+    draws: int
+    average_delivered: float
+    average_thinking_ms: float
+    errors: int
+    timeouts: int
+
+    @property
+    def win_percent(self) -> float:
+        """Wins as a share of all matches, in percent.
+
+        >>> BotSummary("Hard", 3, 1, 0, 0.0, 0.0, 0, 0).win_percent
+        75.0
+        """
+        played = self.wins + self.losses + self.draws
+        return 100 * self.wins / played if played else 0.0
+
+
+@dataclass(frozen=True)
+class SeriesSummary:
+    """A series as it is shown and stored."""
+
+    series_id: int | None
+    played_at: datetime
+    matches: int
+    start_seed: int
+    first: BotSummary
+    second: BotSummary
+    stopped: bool

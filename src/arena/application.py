@@ -21,6 +21,7 @@ from arena.runtime.bot_process import BotProcess
 from arena.runtime.clients import BotClient
 from arena.runtime.match_runner import MatchRunner
 from arena.runtime.observers import MatchObserver
+from arena.runtime.series import SeriesRun, series_jobs
 from arena.storage.repository import MatchRepository
 from arena.storage.sqlite_repository import SqliteMatchRepository
 from arena.storage.storage_observer import StorageObserver
@@ -120,6 +121,23 @@ class Application:
             clients,
             [StorageObserver(self.repository), *observers],
         )
+
+    def create_series(
+        self,
+        first: BotSource,
+        second: BotSource,
+        matches: int,
+        start_seed: int,
+    ) -> SeriesRun:
+        """Put together a series with the application's rules.
+
+        Raises:
+            ValueError: If ``matches`` is not an even number of at least 2.
+        """
+        jobs = series_jobs(
+            first, second, matches, start_seed, self.settings.rules
+        )
+        return SeriesRun(jobs)
 
     def close(self) -> None:
         """Close the match history and the log file this object opened."""
