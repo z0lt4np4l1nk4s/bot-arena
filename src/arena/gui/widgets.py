@@ -9,12 +9,18 @@ from collections.abc import Callable, Sequence
 from typing import Final, Literal
 
 from arena.gui.icons import IconName, draw_icon
-from arena.gui.theme import BODY_FONT, HEADING_FONT, MIDNIGHT, SMALL_FONT
+from arena.gui.theme import (
+    BODY_FONT,
+    HEADING_FONT,
+    MENU_FONT,
+    MIDNIGHT,
+    SMALL_FONT,
+)
 
 STRIPE_WIDTH: Final = 3
 CARD_PADDING: Final = 10
 MENU_WIDTH: Final = 170
-MENU_ICON_SIZE: Final = 18
+MENU_ICON_SIZE: Final = 20
 
 StripeSide = Literal["top", "left", "right"]
 
@@ -114,6 +120,7 @@ class Card(tk.Frame):
             stripe_side: The edge with the stripe.
         """
         super().__init__(master, background=MIDNIGHT.surface)
+        self.stripe_colour = stripe
         self.stripe: tk.Frame | None = None
         if stripe is not None:
             across = stripe_side == "top"
@@ -195,8 +202,8 @@ class SideMenu(tk.Frame):
             height=MENU_ICON_SIZE,
             highlightthickness=0,
         )
-        canvas.pack(side="left", padx=(10, 8), pady=8)
-        label = tk.Label(item, text=title, font=BODY_FONT, anchor="w")
+        canvas.pack(side="left", padx=(12, 10), pady=11)
+        label = tk.Label(item, text=title, font=MENU_FONT, anchor="w")
         label.pack(side="left", fill="x", expand=True)
         for widget in (item, canvas, label):
             widget.bind("<Button-1>", self._make_click(key))

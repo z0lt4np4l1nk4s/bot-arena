@@ -74,17 +74,40 @@ class SeriesTabTest(unittest.TestCase):
         self.assertTrue(self.run_to_the_end())
         for card in self.tab.result_cards:
             with self.subTest(card=card.name_label.cget("text")):
-                self.assertRegex(str(card.wins_label.cget("text")), r"^\d+ W$")
                 self.assertIn("delivered", str(card.detail_label.cget("text")))
-
-    def test_leader_wins_in_accent(self) -> None:
-        first, second = self.tab.result_cards
-        first.show(SUMMARY.first, leading=True)
-        second.show(SUMMARY.second, leading=False)
-        self.assertEqual(
-            first.wins_label.cget("foreground"), MIDNIGHT.accent_text
+        self.assertRegex(
+            str(self.tab.score_label.cget("text")), r"^\d+ : \d+$"
         )
-        self.assertEqual(second.wins_label.cget("foreground"), MIDNIGHT.text)
+
+    def test_score_sits_between_the_bot_cards(self) -> None:
+        # Like the viewer: first bot left (blue), wins in the middle,
+        # second bot right (red).
+        self.tab.show_saved(SUMMARY)
+        self.assertEqual(self.tab.score_label.cget("text"), "9 : 1")
+        self.assertEqual(self.tab.score_caption.cget("text"), "wins")
+        first, second = self.tab.result_cards
+        self.assertEqual(first.grid_info()["column"], 0)
+        middle = self.tab.score_label.winfo_parent()
+        self.assertEqual(
+            self.root.nametowidget(middle).grid_info()["column"], 1
+        )
+        self.assertEqual(second.grid_info()["column"], 2)
+        self.assertEqual(first.stripe_colour, MIDNIGHT.blue)
+        self.assertEqual(second.stripe_colour, MIDNIGHT.red)
+
+    def test_seed_card_is_not_taller_than_the_others(self) -> None:
+        self.root.update_idletasks()
+        heights = [card.winfo_reqheight() for card in self.tab.settings_cards]
+        self.assertEqual(len(set(heights)), 1, heights)
+
+    def test_history_headings_line_up_with_their_values(self) -> None:
+        # A centred heading over left-aligned values made the Result
+        # column look empty.
+        for column in self.tab.history_table["columns"]:
+            with self.subTest(column=column):
+                self.assertEqual(
+                    str(self.tab.history_table.heading(column, "anchor")), "w"
+                )
 
     def test_history_heading_says_series_history(self) -> None:
         self.assertEqual(
@@ -107,9 +130,7 @@ class SeriesTabTest(unittest.TestCase):
         self.tab.history_table.selection_set(row)
         self.root.update()
         self.assertEqual(self.card_names(), ["Hard", "Medium"])
-        self.assertEqual(
-            self.tab.result_cards[0].wins_label.cget("text"), "9 W"
-        )
+        self.assertEqual(self.tab.score_label.cget("text"), "9 : 1")
 
     def test_run_button_sits_in_the_progress_row(self) -> None:
         # The settings row has no room left for it in a narrow window.

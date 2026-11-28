@@ -207,14 +207,6 @@ def series_result_text(summary: SeriesSummary) -> str:
     return f"{first.wins} : {second.wins}, {draws}"
 
 
-def series_leader(summary: SeriesSummary) -> str | None:
-    """The name of the bot with more wins; ``None`` when equal."""
-    first, second = summary.first, summary.second
-    if first.wins == second.wins:
-        return None
-    return first.name if first.wins > second.wins else second.name
-
-
 def solo_record_text(record: SoloRecord | None) -> str:
     """The record line of the Play page; empty when there is no record.
 

@@ -60,6 +60,14 @@ class PlayTabTest(unittest.TestCase):
         self.tab.seed_entry.delete(0, "end")
         self.tab.seed_entry.insert(0, text)
 
+    def test_seed_row_controls_have_one_height(self) -> None:
+        self.tab.update_idletasks()
+        heights = {
+            self.tab.seed_entry.winfo_reqheight(),
+            self.tab.random_button.winfo_reqheight(),
+        }
+        self.assertEqual(len(heights), 1, heights)
+
     def test_defaults_are_medium_against_easy(self) -> None:
         self.assertEqual(self.tab.blue_combo.get(), "Medium (built-in)")
         self.assertEqual(self.tab.red_combo.get(), "Easy (built-in)")

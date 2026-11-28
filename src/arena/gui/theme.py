@@ -119,6 +119,7 @@ HEADING_FONT: Final = "ArenaHeading"
 BODY_FONT: Final = "ArenaBody"
 SMALL_FONT: Final = "ArenaSmall"
 SCORE_FONT: Final = "ArenaScore"
+MENU_FONT: Final = "ArenaMenu"
 CODE_FONT: Final = "ArenaCode"
 
 # Name, size and weight of the fonts in the default family.
@@ -128,6 +129,7 @@ _TEXT_FONTS: Final = (
     (BODY_FONT, 10, "normal"),
     (SMALL_FONT, 9, "normal"),
     (SCORE_FONT, 16, "bold"),
+    (MENU_FONT, 11, "normal"),
 )
 _DARK_MODE_ATTRIBUTE: Final = 20
 
@@ -283,7 +285,7 @@ def _configure_buttons(style: ttk.Style) -> None:
         bordercolor=palette.accent,
         lightcolor=palette.accent,
         darkcolor=palette.accent,
-        padding=(18, 7),
+        padding=(18, 6),
     )
     style.map(
         "Accent.TButton",
@@ -324,7 +326,9 @@ def _configure_inputs(style: ttk.Style) -> None:
             darkcolor=palette.input,
             arrowcolor=palette.muted,
             insertcolor=palette.text,
-            padding=4,
+            # As tall as the buttons, so a row of inputs and buttons lines
+            # up.
+            padding=(6, 8),
         )
         style.map(
             name,
@@ -409,7 +413,6 @@ def _configure_option_database(root: tk.Misc) -> None:
         "*TCombobox*Listbox.selectBackground": palette.accent_background,
         "*TCombobox*Listbox.selectForeground": palette.text,
         "*TCombobox*Listbox.font": BODY_FONT,
-        "*Font": BODY_FONT,
     }
     for pattern, value in options.items():
         root.option_add(pattern, value)

@@ -92,6 +92,10 @@ class SideMenuTest(unittest.TestCase):
         self.assertEqual(self.menu.selected, "history")
         self.assertEqual(self.chosen, [])
 
+    def test_menu_items_are_roomy(self) -> None:
+        self.root.update_idletasks()
+        self.assertGreaterEqual(self.menu.items["play"].winfo_reqheight(), 40)
+
     def test_selected_item_uses_accent_background(self) -> None:
         self.menu.select("play")
         self.assertEqual(

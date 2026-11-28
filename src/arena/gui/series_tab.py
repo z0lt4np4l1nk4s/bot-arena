@@ -11,19 +11,25 @@ import tkinter as tk
 from collections.abc import Callable
 from datetime import datetime
 from tkinter import ttk
-from typing import Final
+from typing import Final, Literal
 
 from arena.bots.source import BotSource
 from arena.gui.formatting import (
     bot_label,
     bot_result_detail,
-    series_leader,
     series_result_text,
 )
 from arena.gui.history_table import short_date
 from arena.gui.play_tab import parse_seed
-from arena.gui.theme import BODY_FONT, MIDNIGHT, SCORE_FONT, SMALL_FONT
+from arena.gui.theme import (
+    HEADING_FONT,
+    MIDNIGHT,
+    SIDE_COLOURS,
+    SIDE_LIGHT_COLOURS,
+    SMALL_FONT,
+)
 from arena.gui.widgets import Card
+from arena.model.side import Side
 from arena.runtime.series import SeriesMatchResult, SeriesRun, summarize
 from arena.storage.records import BotSummary, SeriesSummary
 from arena.storage.repository import MatchRepository
@@ -73,48 +79,48 @@ def parse_match_count(text: str) -> int:
 
 
 class SeriesResultCard(Card):
-    """One bot's result: its name, wins in large text and the details."""
+    """One bot's result: its name and the details.
 
-    def __init__(self, master: tk.Misc) -> None:
-        """Create an empty card."""
-        super().__init__(master)
-        top = tk.Frame(self.body, background=MIDNIGHT.surface)
-        top.pack(fill="x")
+    The wins are shown between the two cards, like the viewer's score.
+    """
+
+    def __init__(self, master: tk.Misc, side: Side) -> None:
+        """Create an empty card.
+
+        Args:
+            master: The parent widget.
+            side: Blue for the first bot (left), Red for the second.
+        """
+        first = side is Side.BLUE
+        super().__init__(
+            master,
+            stripe=SIDE_COLOURS[side],
+            stripe_side="left" if first else "right",
+        )
+        anchor: Literal["w", "e"] = "w" if first else "e"
         self.name_label = tk.Label(
-            top,
-            font=BODY_FONT,
+            self.body,
+            font=HEADING_FONT,
             background=MIDNIGHT.surface,
-            foreground=MIDNIGHT.text,
+            foreground=SIDE_LIGHT_COLOURS[side],
+            anchor=anchor,
         )
-        self.name_label.pack(side="left")
-        self.wins_label = tk.Label(
-            top,
-            font=SCORE_FONT,
-            background=MIDNIGHT.surface,
-            foreground=MIDNIGHT.text,
-        )
-        self.wins_label.pack(side="right")
+        self.name_label.pack(fill="x")
         self.detail_label = tk.Label(
             self.body,
             font=SMALL_FONT,
             background=MIDNIGHT.surface,
             foreground=MIDNIGHT.muted,
-            anchor="w",
+            anchor=anchor,
         )
         self.detail_label.pack(fill="x")
 
-    def show(self, bot: BotSummary | None, leading: bool) -> None:
-        """Show ``bot``'s result; the leader's wins are in the accent."""
-        if bot is None:
-            for label in (self.name_label, self.wins_label, self.detail_label):
-                label.configure(text="")
-            return
-        self.name_label.configure(text=bot.name)
-        self.wins_label.configure(
-            text=f"{bot.wins} W",
-            foreground=MIDNIGHT.accent_text if leading else MIDNIGHT.text,
+    def show(self, bot: BotSummary | None) -> None:
+        """Show ``bot``'s result, or nothing."""
+        self.name_label.configure(text="" if bot is None else bot.name)
+        self.detail_label.configure(
+            text="" if bot is None else bot_result_detail(bot)
         )
-        self.detail_label.configure(text=bot_result_detail(bot))
 
 
 class SeriesTab(ttk.Frame):
@@ -191,11 +197,13 @@ class SeriesTab(ttk.Frame):
             self._saved[item] = summary
 
     def show_saved(self, summary: SeriesSummary) -> None:
-        """Show a series' result in the two cards."""
-        leader = series_leader(summary)
+        """Show a series' result: both cards and the wins between them."""
         first, second = self.result_cards
-        first.show(summary.first, leading=leader == summary.first.name)
-        second.show(summary.second, leading=leader == summary.second.name)
+        first.show(summary.first)
+        second.show(summary.second)
+        self.score_label.configure(
+            text=f"{summary.first.wins} : {summary.second.wins}"
+        )
 
     def poll(self) -> None:
         """Take finished matches and update the view (never waits)."""
@@ -239,17 +247,7 @@ class SeriesTab(ttk.Frame):
         self.stop_button.pack(side="left")
         self.message_label = ttk.Label(self, wraplength=700)
         self.message_label.pack(fill="x", pady=(6, 0))
-        cards = ttk.Frame(self)
-        cards.pack(fill="x", pady=(10, 0))
-        self.result_cards = (SeriesResultCard(cards), SeriesResultCard(cards))
-        for column, card in enumerate(self.result_cards):
-            card.grid(
-                row=0,
-                column=column,
-                sticky="nsew",
-                padx=(0, 10 * (1 - column)),
-            )
-            cards.columnconfigure(column, weight=1, uniform="cards")
+        self._build_result()
         self.history_heading = ttk.Label(
             self, text="Series history", style="Heading.TLabel"
         )
@@ -257,6 +255,27 @@ class SeriesTab(ttk.Frame):
         self.history_table = _table(self, HISTORY_COLUMNS)
         self.history_table.pack(fill="both", expand=True)
         self.history_table.bind("<<TreeviewSelect>>", self._on_history_select)
+
+    def _build_result(self) -> None:
+        """The first bot's card, the wins, the second bot's card."""
+        cards = ttk.Frame(self)
+        cards.pack(fill="x", pady=(10, 0))
+        self.result_cards = (
+            SeriesResultCard(cards, Side.BLUE),
+            SeriesResultCard(cards, Side.RED),
+        )
+        self.result_cards[0].grid(row=0, column=0, sticky="nsew")
+        self.result_cards[1].grid(row=0, column=2, sticky="nsew")
+        middle = ttk.Frame(cards)
+        middle.grid(row=0, column=1, padx=24)
+        self.score_label = ttk.Label(middle, style="Score.TLabel")
+        self.score_label.pack()
+        self.score_caption = ttk.Label(
+            middle, text="wins", style="Small.TLabel"
+        )
+        self.score_caption.pack()
+        for column in (0, 2):
+            cards.columnconfigure(column, weight=1, uniform="cards")
 
     def _build_settings(self) -> None:
         """Both bots, the number of matches, the seed and the Run button."""
@@ -290,6 +309,7 @@ class SeriesTab(ttk.Frame):
             command=self._new_random_seed,
         )
         self.random_button.pack(side="left", padx=(6, 0))
+        self.settings_cards = (first, second, matches, seed)
 
     def _new_random_seed(self) -> None:
         """Fill the seed field with a random seed."""
@@ -409,6 +429,7 @@ def _table(
         height=8,
     )
     for name, heading, width in columns:
-        table.heading(name, text=heading)
+        # Headings line up with their left-aligned values.
+        table.heading(name, text=heading, anchor="w")
         table.column(name, width=width, stretch=name == "result")
     return table

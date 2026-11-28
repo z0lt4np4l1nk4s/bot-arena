@@ -19,7 +19,6 @@ from arena.gui.formatting import (
     player_status,
     result_text,
     score_text,
-    series_leader,
     series_result_text,
     shot_lines,
     solo_record_text,
@@ -236,11 +235,6 @@ class SeriesTextTest(unittest.TestCase):
         self.assertEqual(
             series_result_text(series(one_draw, MEDIUM)), "9 : 1, 1 draw"
         )
-
-    def test_series_leader(self) -> None:
-        self.assertEqual(series_leader(series(HARD, MEDIUM)), "Hard")
-        self.assertEqual(series_leader(series(MEDIUM, HARD)), "Hard")
-        self.assertIsNone(series_leader(series(HARD, HARD)))
 
 
 class SoloRecordTextTest(unittest.TestCase):

@@ -60,6 +60,13 @@ class ThemeTest(unittest.TestCase):
         self.assertEqual(title.cget("size"), 18)
         self.assertEqual(title.cget("weight"), "bold")
 
+    def test_title_style_makes_text_larger(self) -> None:
+        # A font from the option database would override the styles'
+        # fonts and leave every title as small as body text.
+        title = ttk.Label(self.root, text="Title", style="Title.TLabel")
+        body = ttk.Label(self.root, text="Title")
+        self.assertGreater(title.winfo_reqheight(), body.winfo_reqheight())
+
     def test_apply_theme_twice_is_harmless(self) -> None:
         apply_theme(self.root)
         self.assertEqual(self.style.theme_use(), "clam")
