@@ -65,10 +65,17 @@ ICONS: Final[Mapping[IconName, tuple[Polygon, ...]]] = MappingProxyType(
             _rectangle(4, 5, 7, 19),
             ((20, 5), (20, 19), (8, 12)),
         ),
-        IconName.PREVIOUS: (((18, 5), (18, 19), (6, 12)),),
+        # Two small triangles, so a step looks different from Play.
+        IconName.PREVIOUS: (
+            ((12, 6), (12, 18), (3, 12)),
+            ((21, 6), (21, 18), (12, 12)),
+        ),
         IconName.PLAY: (((7, 4), (7, 20), (20, 12)),),
         IconName.PAUSE: (_rectangle(6, 5, 10, 19), _rectangle(14, 5, 18, 19)),
-        IconName.NEXT: (((6, 5), (6, 19), (18, 12)),),
+        IconName.NEXT: (
+            ((3, 6), (3, 18), (12, 12)),
+            ((12, 6), (12, 18), (21, 12)),
+        ),
         IconName.LAST: (
             ((4, 5), (4, 19), (16, 12)),
             _rectangle(17, 5, 20, 19),

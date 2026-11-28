@@ -30,6 +30,13 @@ class IconShapeTest(unittest.TestCase):
                         self.assertTrue(0 <= x <= ICON_BOX)
                         self.assertTrue(0 <= y <= ICON_BOX)
 
+    def test_step_icons_differ_from_play(self) -> None:
+        # One triangle for both Play and Next looked the same.
+        for icon in (IconName.PREVIOUS, IconName.NEXT):
+            with self.subTest(icon=icon):
+                self.assertNotEqual(ICONS[icon], ICONS[IconName.PLAY])
+                self.assertEqual(len(ICONS[icon]), 2)
+
     def test_menu_icons_exist(self) -> None:
         names = {icon.value for icon in IconName}
         for name in ("viewer", "editor", "history", "series", "log"):
