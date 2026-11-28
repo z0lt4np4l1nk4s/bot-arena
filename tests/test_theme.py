@@ -57,8 +57,15 @@ class ThemeTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn(name, names)
         title = font.nametofont(TITLE_FONT, root=self.root)
-        self.assertEqual(title.cget("size"), 18)
+        self.assertEqual(title.cget("size"), 20)
         self.assertEqual(title.cget("weight"), "bold")
+
+    def test_text_is_not_too_small(self) -> None:
+        # 9 and 10 point text was hard to read on a large screen.
+        for name, smallest in ((BODY_FONT, 11), (SMALL_FONT, 10)):
+            with self.subTest(font=name):
+                size = font.nametofont(name, root=self.root).cget("size")
+                self.assertGreaterEqual(size, smallest)
 
     def test_title_style_makes_text_larger(self) -> None:
         # A font from the option database would override the styles'

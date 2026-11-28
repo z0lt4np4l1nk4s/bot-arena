@@ -25,7 +25,11 @@ from typing import Final
 from arena.application import Application, ApplicationSettings
 from arena.bots.source import BotSource
 from arena.errors import ArenaError
-from arena.gui.main_window import MainWindow
+from arena.gui.main_window import (
+    MINIMUM_SIZE,
+    MainWindow,
+    starting_geometry,
+)
 from arena.gui.sounds import SoundEffects, choose_player
 from arena.gui.theme import apply_theme, use_dark_title_bar
 from arena.model.side import Side
@@ -79,6 +83,11 @@ def run_window(application: Application) -> int:
     root = tk.Tk()
     apply_theme(root)
     use_dark_title_bar(root)
+    root.geometry(
+        starting_geometry(
+            root.winfo_screenwidth(), root.winfo_screenheight(), MINIMUM_SIZE
+        )
+    )
     MainWindow(root, application, SoundEffects(choose_player()))
     root.mainloop()
     return 0

@@ -43,6 +43,8 @@ CLOSE_POLL_MS: Final = 100
 CLOSE_WAIT_SECONDS: Final = 10.0
 TITLE: Final = "Bot Arena"
 MINIMUM_SIZE: Final = (1100, 700)
+# The share of the screen the window takes when it opens.
+STARTING_SHARE: Final = 0.85
 # The pages in menu order: key, title and icon. Ctrl+1 ... Ctrl+5 follow
 # this order.
 PAGES: Final = (
@@ -52,6 +54,21 @@ PAGES: Final = (
     ("history", "History", IconName.HISTORY),
     ("series", "Series", IconName.SERIES),
 )
+
+
+def starting_geometry(
+    screen_width: int, screen_height: int, minimum: tuple[int, int]
+) -> str:
+    """Most of the screen, centred, but never below ``minimum``.
+
+    >>> starting_geometry(2000, 1000, (1100, 700))
+    '1700x850+150+75'
+    """
+    width = max(minimum[0], round(screen_width * STARTING_SHARE))
+    height = max(minimum[1], round(screen_height * STARTING_SHARE))
+    left = max(0, (screen_width - width) // 2)
+    top = max(0, (screen_height - height) // 2)
+    return f"{width}x{height}+{left}+{top}"
 
 
 class MainWindow:

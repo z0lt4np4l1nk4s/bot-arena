@@ -124,14 +124,16 @@ CODE_FONT: Final = "ArenaCode"
 
 # Name, size and weight of the fonts in the default family.
 _TEXT_FONTS: Final = (
-    (TITLE_FONT, 18, "bold"),
-    (HEADING_FONT, 12, "bold"),
-    (BODY_FONT, 10, "normal"),
-    (SMALL_FONT, 9, "normal"),
-    (SCORE_FONT, 16, "bold"),
-    (MENU_FONT, 11, "normal"),
+    (TITLE_FONT, 20, "bold"),
+    (HEADING_FONT, 13, "bold"),
+    (BODY_FONT, 11, "normal"),
+    (SMALL_FONT, 10, "normal"),
+    (SCORE_FONT, 18, "bold"),
+    (MENU_FONT, 12, "normal"),
 )
 _DARK_MODE_ATTRIBUTE: Final = 20
+# Space above and below the text of an input, before matching buttons.
+INPUT_PADDING: Final = 4
 
 
 def apply_theme(root: tk.Misc) -> None:
@@ -148,6 +150,7 @@ def apply_theme(root: tk.Misc) -> None:
     _configure_tables(style)
     _configure_named_styles(style)
     _configure_option_database(root)
+    _match_input_height(root, style)
     if isinstance(root, (tk.Tk, tk.Toplevel)):
         root.configure(background=MIDNIGHT.background)
 
@@ -185,7 +188,7 @@ def _create_fonts(root: tk.Misc) -> None:
     existing = set(font.names(root))
     family = font.nametofont("TkDefaultFont", root=root).actual("family")
     fixed = font.nametofont("TkFixedFont", root=root).actual("family")
-    fonts = [*_TEXT_FONTS, (CODE_FONT, 10, "normal")]
+    fonts = [*_TEXT_FONTS, (CODE_FONT, 11, "normal")]
     for name, size, weight in fonts:
         chosen = fixed if name == CODE_FONT else family
         command = "configure" if name in existing else "create"
@@ -326,9 +329,7 @@ def _configure_inputs(style: ttk.Style) -> None:
             darkcolor=palette.input,
             arrowcolor=palette.muted,
             insertcolor=palette.text,
-            # As tall as the buttons, so a row of inputs and buttons lines
-            # up.
-            padding=(6, 8),
+            padding=(6, INPUT_PADDING),
         )
         style.map(
             name,
@@ -354,7 +355,7 @@ def _configure_tables(style: ttk.Style) -> None:
         bordercolor=palette.surface,
         lightcolor=palette.surface,
         darkcolor=palette.surface,
-        rowheight=26,
+        rowheight=30,
     )
     style.map(
         "Treeview",
@@ -402,6 +403,23 @@ def _configure_named_styles(style: ttk.Style) -> None:
         style.configure(name, **options)
     style.configure("Card.TFrame", background=palette.surface)
     style.configure("Sidebar.TFrame", background=palette.sidebar)
+
+
+def _match_input_height(root: tk.Misc, style: ttk.Style) -> None:
+    """Make entries, drop-downs and spin boxes as tall as buttons.
+
+    A row of inputs and buttons then lines up. The heights depend on the
+    font and the screen scaling, so they are measured, not guessed.
+    """
+    button = ttk.Button(root, text="Ag")
+    entry = ttk.Entry(root)
+    missing = button.winfo_reqheight() - entry.winfo_reqheight()
+    button.destroy()
+    entry.destroy()
+    top = INPUT_PADDING + missing // 2
+    bottom = INPUT_PADDING + missing - missing // 2
+    for name in ("TEntry", "TCombobox", "TSpinbox"):
+        style.configure(name, padding=(6, top, 6, bottom))
 
 
 def _configure_option_database(root: tk.Misc) -> None:

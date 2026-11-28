@@ -19,8 +19,8 @@ from arena.gui.theme import (
 
 STRIPE_WIDTH: Final = 3
 CARD_PADDING: Final = 10
-MENU_WIDTH: Final = 170
-MENU_ICON_SIZE: Final = 20
+MENU_WIDTH: Final = 200
+MENU_ICON_SIZE: Final = 22
 
 StripeSide = Literal["top", "left", "right"]
 
@@ -202,7 +202,7 @@ class SideMenu(tk.Frame):
             height=MENU_ICON_SIZE,
             highlightthickness=0,
         )
-        canvas.pack(side="left", padx=(12, 10), pady=11)
+        canvas.pack(side="left", padx=(14, 12), pady=13)
         label = tk.Label(item, text=title, font=MENU_FONT, anchor="w")
         label.pack(side="left", fill="x", expand=True)
         for widget in (item, canvas, label):

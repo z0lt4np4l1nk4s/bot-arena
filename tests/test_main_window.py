@@ -11,7 +11,7 @@ from unittest import mock
 from applications import add_broken_bot, make_application, wait_for
 from arena.bots.library import TEMPLATE
 from arena.bots.source import BotSource
-from arena.gui.main_window import MainWindow
+from arena.gui.main_window import MainWindow, starting_geometry
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
 from arena.model.state import ModeKind
 from arena.rules import Rules
@@ -23,6 +23,18 @@ MEDIUM = BotSource.builtin("Medium")
 EASY = BotSource.builtin("Easy")
 # Answers too late every turn, so its matches take a while.
 SLOW = BotSource.from_file(Path(__file__).parent / "bot_files" / "slow.py")
+
+
+class StartingGeometryTest(unittest.TestCase):
+    def test_window_starts_at_most_of_the_screen_centred(self) -> None:
+        self.assertEqual(
+            starting_geometry(1920, 1080, (1100, 700)), "1632x918+144+81"
+        )
+
+    def test_small_screen_still_gets_the_minimum(self) -> None:
+        self.assertEqual(
+            starting_geometry(1280, 720, (1100, 700)), "1100x700+90+10"
+        )
 
 
 class MainWindowTest(unittest.TestCase):
