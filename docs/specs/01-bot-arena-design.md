@@ -167,11 +167,11 @@ The main window is a `ttk.Notebook` with tabs. The **Match Viewer** tab opens wh
 - A button to delete the selected match.
 
 ### 5.5 Series
-- Selection of two bots, the number of matches (e.g. 10 to 200) and a starting seed. Seeds follow in order: the starting seed, +1, +2...
-- Matches run **in parallel in multiple processes**. The GUI shows a progress bar and stays responsive. A **Stop** button.
+- Selection of two bots (the same bot twice is allowed), the number of matches (an **even** number from 10 to 200) and a starting seed. Seeds follow in order: the starting seed, +1, +2...
+- Matches run **in parallel in multiple processes** (one worker per processor but one, at most 8). Built-in bots are called directly inside a worker; user bots run in their own process with the usual time limits, so a hanging bot cannot block a worker. The GUI shows a progress bar ("12 / 20 matches") and stays responsive. A **Stop** button cancels the matches that have not started; running ones finish.
 - **Series fairness:** every seed is played twice, with sides swapped. "50 matches" means 25 seeds × 2 sides, so the number of matches is always even.
-- Result: wins, losses and draws (%), average delivered crystals, average time per turn and the number of errors or timeouts per bot.
-- Matches from a series are **not** saved individually to history. Only the series summary is saved.
+- Result **per bot** (not per side): wins, losses, draws, win %, average delivered crystals, average thinking time per answered turn and the number of errors and timeouts.
+- Matches from a series are **not** saved individually to history. Only the summary of a **finished** series is saved (a stopped series is shown, not saved, like a stopped match); the tab lists the saved series.
 
 ---
 
@@ -297,7 +297,7 @@ The implementer may change the layout if there is a good reason. The important s
 - Everything runs with `python -m unittest discover -s tests` (doctests are included via `load_tests`).
 
 ### 7.9 Storage
-- `arena.db` (SQLite) in the project folder, **one column per value** (no JSON or pickle), so the history can be explored with plain SQL: `matches` (mode, seed, bots, result, date, number of turns), `match_walls`, per turn `turn_players` (each bot's state and its reply: action, message, thinking time, error, timeout), `turn_crystals` (with the owner: `blue`, `red` or `golden`), `turn_traps`, `turn_events`, plus `solo_records` and later series summaries. A `metadata` table keeps the schema version; a file from an older version is emptied and created again, because its matches were played with older rules.
+- `arena.db` (SQLite) in the project folder, **one column per value** (no JSON or pickle), so the history can be explored with plain SQL: `matches` (mode, seed, bots, result, date, number of turns), `match_walls`, per turn `turn_players` (each bot's state and its reply: action, message, thinking time, error, timeout), `turn_crystals` (with the owner: `blue`, `red` or `golden`), `turn_traps`, `turn_events`, plus `solo_records` and `series` (one row per finished series, every statistic in its own column). A `metadata` table keeps the schema version; a file from before version 2 is emptied and created again, because its matches were played with older rules; newer versions only add tables.
 - **Every** match from the Play tab is saved (not matches from series).
 - Replays do not run the bots again. The recording is loaded.
 
@@ -309,4 +309,4 @@ The implementer may change the layout if there is a good reason. The important s
 - Colours, fonts and the exact widget layout, provided it is clear and readable.
 - The wall generation algorithm, subject to the conditions in 4.1.
 - The exact "intelligence" of the Hard bot, provided that in a series it convincingly beats Medium, and Medium beats Easy.
-- Whether `ProcessPoolExecutor` in series is used for whole matches, with the bots in the same process for speed (recommended), or with nested processes.
+- Whether `ProcessPoolExecutor` in series is used for whole matches, with the bots in the same process for speed (recommended), or with nested processes. **Chosen:** whole matches per worker; built-in bots in the worker, user bots in their own process.

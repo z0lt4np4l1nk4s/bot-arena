@@ -162,8 +162,20 @@ class MainWindowTest(unittest.TestCase):
     def test_tabs_are_in_spec_order(self) -> None:
         window = self.open_window()
         self.assertEqual(
-            window.tab_titles, ["Play", "Match Viewer", "Editor", "History"]
+            window.tab_titles,
+            ["Play", "Match Viewer", "Editor", "History", "Series"],
         )
+
+    def test_closing_during_a_series_stops_it(self) -> None:
+        window = self.open_window()
+        window.series_tab.matches_spinbox.delete(0, "end")
+        window.series_tab.matches_spinbox.insert(0, "40")
+        window.series_tab.start_button.invoke()
+        self.assertTrue(window.series_tab.is_running)
+        window.close()
+        self.assertTrue(wait_for(lambda: window.closed, 30, self.root.update))
+        self.assertFalse(window.series_tab.is_running)
+        self.assertEqual(self.application.repository.list_series(), [])
 
     def test_new_bot_appears_in_play_tab(self) -> None:
         window = self.open_window()

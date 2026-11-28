@@ -1,4 +1,4 @@
-"""The main window: Play, Match Viewer, Editor and History tabs.
+"""The main window: Play, Match Viewer, Editor, History and Series tabs.
 
 Matches run in a background thread; the window polls their events every
 50 ms with ``after`` and is the only code that touches tkinter, always on
@@ -20,6 +20,7 @@ from arena.gui.history_tab import HistoryTab
 from arena.gui.match_session import MatchSession, find_saved_match_id
 from arena.gui.match_viewer import MatchViewer
 from arena.gui.play_tab import PlayTab
+from arena.gui.series_tab import SeriesTab
 from arena.gui.sounds import SoundEffects
 from arena.model.state import ModeKind
 from arena.runtime.bot_check import CheckResult, check_bot_text
@@ -93,6 +94,13 @@ class MainWindow:
         self.notebook.add(self.viewer, text="Match Viewer")
         self.notebook.add(self.editor_tab, text="Editor")
         self.notebook.add(self.history_tab, text="History")
+        self.series_tab = SeriesTab(
+            self.notebook,
+            application.bot_sources,
+            application.create_series,
+            application.repository,
+        )
+        self.notebook.add(self.series_tab, text="Series")
         self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
         window.protocol("WM_DELETE_WINDOW", self.close)
         self._timer: str | None = window.after(POLL_MS, self._poll)
@@ -155,6 +163,7 @@ class MainWindow:
             return
         self._closing = True
         self.session.stop()
+        self.series_tab.stop()
         self.window.withdraw()
         self._close_deadline = time.monotonic() + CLOSE_WAIT_SECONDS
         self._finish_closing()
@@ -162,7 +171,8 @@ class MainWindow:
     def _finish_closing(self) -> None:
         """Destroy the window once the match thread has ended."""
         self.session.poll(limit=1_000_000)
-        waiting = self.session.is_running
+        self.series_tab.poll()
+        waiting = self.session.is_running or self.series_tab.is_running
         if waiting and time.monotonic() < self._close_deadline:
             self.window.after(CLOSE_POLL_MS, self._finish_closing)
             return
@@ -179,6 +189,7 @@ class MainWindow:
             return
         for event in self.session.poll():
             self._handle(event)
+        self.series_tab.poll()
         if self._ending and not self.session.is_running:
             self._ending = False
             self.play_tab.set_running(False)
@@ -234,3 +245,5 @@ class MainWindow:
             self.play_tab.refresh_bots()
         elif self.current_tab == str(self.history_tab):
             self.history_tab.refresh()
+        elif self.current_tab == str(self.series_tab):
+            self.series_tab.refresh_bots()
