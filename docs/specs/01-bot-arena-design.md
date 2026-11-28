@@ -132,20 +132,20 @@ All numbers (20×20, 15%, 8 crystals per bot, carrying capacity 3, range 5, cool
 
 ## 5. Screens (GUI)
 
-The main window is a `ttk.Notebook` with tabs. The **Match Viewer** tab opens when a match is started or opened from history.
+The main window has a **side menu** on the left (Play, Viewer, Editor, History, Series, also Ctrl+1 … Ctrl+5) and shows one page at a time. The whole window uses one dark theme, "Midnight", built on ttk's `clam` theme with every colour in one palette module (details: `02-ui-redesign.md`). The **Viewer** page opens when a match is started or opened from history.
 
 ### 5.1 Play
-- Mode selection: **Duel** / **Solo**.
-- Drop-down menus: **Blue bot**, **Red bot** (duel only). The list contains the 3 built-in bots and all user bots.
+- A **Duel / Solo** switch.
+- **Duel:** two cards, **Blue bot** and **Red bot**, each with a drop-down list of the 3 built-in bots and all user bots. **Solo:** one card, **Bot**, with the goal and the record on the typed seed ("Best on this seed: 166 turns (Hard).").
 - **Seed**: a number field + a "Random" button.
-- The **Start** button is disabled while the previous match is running (next to it is a **Stop** button). The match runs in the background and the view switches immediately to the *Match Viewer*, which shows turns as they arrive.
+- The **Start match** / **Start run** button is disabled while the previous match is running; a **Stop** button is shown only then. The match runs in the background and the view switches immediately to the *Viewer*, which shows turns as they arrive.
 
 ### 5.2 Match Viewer
-- **Left:** a Canvas with the map. Walls, bases, crystals in their owner's colour (a count if there are several on a cell; two smaller ones side by side when both colours share a cell), the golden crystal (larger, gold), both bots (colour and number of carried crystals, a marker when stunned or trapped) and the bullet line in a turn where a shot was fired. Traps are shown **for both bots, marked with their owner**, because this is the analyst's view, not the bot's.
-- **Below the map:** icon buttons first, previous, play/pause, next, last (vector icons drawn in code, so no image files or symbol fonts are needed), a slider to jump to a turn, a slider for playback speed, a label "Turn 47 / 500".
+- **Top:** a scoreboard like a sports match: Blue's card on the left (name, delivered x/8, carrying, `+ golden`, shooting cooldown, remaining traps), the score in the middle (`6 : 5`) with mode, seed and "golden crystal in play" under it, Red's card on the right. In solo only Blue's card is shown.
+- **Middle:** a Canvas with the map, as large as the space allows. Walls, bases, crystals in their owner's colour (a count if there are several on a cell; two smaller ones side by side when both colours share a cell), the golden crystal (larger, gold), both bots (colour and number of carried crystals, a marker when stunned or trapped) and the bullet line in a turn where a shot was fired. Traps are shown **for both bots, marked with their owner**, because this is the analyst's view, not the bot's.
+- **Below the map:** a playback bar with icon buttons first, previous, play/pause, next, last (vector icons drawn in code, so no image files or symbol fonts are needed), a label "Turn 47 / 500", a slider to jump to a turn, a slider for playback speed, the sound button and the **Log** button.
 - **Animations and sound:** when the viewer moves one turn forward (playing, live or the next button), shots (a bullet flying), placed traps (a ring shrinking onto the cell), hits (a flash), triggered traps (a snap) and deliveries (the base pulsing) are animated and get a short sound. The sounds are synthesised in code; a button mutes them, and without a way to play sound the viewer is simply silent. Jumping or rewinding shows the new turn at once.
-- **Right:** the turn log. For every turn, each bot's action, its message, thinking time (ms) and errors or timeouts. Clicking a row jumps to that turn.
-- **Top:** the score as progress (`Blue 3/8 : 5/8 Red`, with "golden crystal" while it is in play) and the bot state (carrying, `+ golden`, shooting cooldown, remaining traps).
+- **Right:** the turn log, a panel that is open on wide windows and closed on narrow ones until the user opens or closes it with the Log button. For every turn, each bot's action, its message and thinking time (ms); a timeout or an error replaces the message and the row turns red. Rows are coloured by bot. Clicking a row jumps to that turn.
 - While the match is still running, it can be watched live or the already played turns can be rewound.
 
 ### 5.3 Editor
@@ -161,17 +161,18 @@ The main window is a `ttk.Notebook` with tabs. The **Match Viewer** tab opens wh
 - **New bot** starts from a short template that already plays (it collects the nearest crystal and brings it home).
 
 ### 5.4 History
-- A table (`ttk.Treeview`) of **all** played matches: date, mode, bots, seed, result, number of turns. It is sorted by clicking a header and filtered by bot and mode.
-- Double-clicking opens the match in the *Match Viewer*.
-- A sub-table **Solo records**: seed, best number of turns, bot, date.
-- A button to delete the selected match.
+- A **Duel / Solo** switch chooses the view; each view is a table (`ttk.Treeview`) sorted by clicking a header and filtered by bot.
+- **Duel:** date, Blue, Red, result, turns, seed; each row in the winner's colour (grey for a draw).
+- **Solo:** date, bot, turns (or "did not finish, 5 / 8"), seed, and "★ record" on the run that holds its seed's record.
+- Double-clicking (or **Open**) shows the match in the *Viewer*; **Delete** deletes the selected match.
 
 ### 5.5 Series
 - Selection of two bots (the same bot twice is allowed), the number of matches (an **even** number from 10 to 200) and a starting seed. Seeds follow in order: the starting seed, +1, +2...
 - Matches run **in parallel in multiple processes** (one worker per processor but one, at most 8). Built-in bots are called directly inside a worker; user bots run in their own process with the usual time limits, so a hanging bot cannot block a worker. The GUI shows a progress bar ("12 / 20 matches") and stays responsive. A **Stop** button cancels the matches that have not started; running ones finish.
 - **Series fairness:** every seed is played twice, with sides swapped. "50 matches" means 25 seeds × 2 sides, so the number of matches is always even.
 - Result **per bot** (not per side): wins, losses, draws, win %, average delivered crystals, average thinking time per answered turn and the number of errors and timeouts.
-- Matches from a series are **not** saved individually to history. Only the summary of a **finished** series is saved (a stopped series is shown, not saved, like a stopped match); the tab lists the saved series.
+- The result is shown as **one card per bot**: wins in large text (the leader's in the accent colour) and a line with draws, losses, win %, average delivered, average thinking time, errors and timeouts.
+- Matches from a series are **not** saved individually to history. Only the summary of a **finished** series is saved (a stopped series is shown, not saved, like a stopped match); the **Series history** table lists them (date, both bots, matches, start seed, result) and selecting one shows its result in the cards.
 
 ---
 
@@ -236,7 +237,7 @@ bot-arena/
       bots/                  # Bot protocol, loading, registry, built-in bots
       runtime/               # bot processes, time limit, series
       storage/               # SQLite repository
-      gui/                   # tkinter: tabs, Canvas, editor, viewer
+      gui/                   # tkinter: theme (palette, styles), widgets (side menu, switch, card), pages, scoreboard, Canvas, editor
       utilities/             # decorators, memoization, logging
   user_bots/               # .py files of user bots
   tests/                   # unittest
