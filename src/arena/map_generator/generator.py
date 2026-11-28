@@ -1,17 +1,19 @@
 """Fair random maps (the Factory for maps).
 
 A map is built from a seed, so the same seed always gives the same map.
-Every wall and crystal is placed together with its partner on the cell
-rotated by 180 degrees, so both bases see exactly the same map.
+Every wall is placed together with its partner on the cell rotated by 180
+degrees, and every Blue crystal has a Red partner there, so both bots
+face exactly the same map. Half of each bot's crystals lie on its own
+half of the map and half on the opponent's.
 """
 
 import random
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable
 from typing import Final
 
 from arena.errors import MapGenerationError
 from arena.map_generator.paths import bfs_distances
-from arena.model.geometry import Position, manhattan
+from arena.model.geometry import Position
 from arena.model.side import Side
 from arena.model.state import GameMap
 from arena.rules import Rules
@@ -19,15 +21,18 @@ from arena.rules import Rules
 MAX_ATTEMPTS: Final = 100
 
 
-def generate(seed: int, rules: Rules) -> tuple[GameMap, dict[Position, int]]:
-    """Generate a fair map and its crystals from a seed.
+Crystals = dict[Side, dict[Position, int]]
+
+
+def generate(seed: int, rules: Rules) -> tuple[GameMap, Crystals]:
+    """Generate a fair map and both bots' crystals from a seed.
 
     Args:
         seed: Any integer; equal seeds give equal maps.
         rules: The rules giving the grid size, wall share and crystal count.
 
     Returns:
-        The map and its crystals (each crystal cell holds one crystal).
+        The map and each side's crystals (one crystal per cell).
 
     Raises:
         MapGenerationError: If no valid map is found in ``MAX_ATTEMPTS``.
@@ -41,34 +46,52 @@ def generate(seed: int, rules: Rules) -> tuple[GameMap, dict[Position, int]]:
     raise MapGenerationError(message)
 
 
-def solo_crystals(
-    game_map: GameMap, crystals: Mapping[Position, int]
-) -> dict[Position, int]:
-    """Keep only the crystals closer to the Blue base than to the Red base.
+def golden_cell(game_map: GameMap, occupied: Collection[Position]) -> Position:
+    """The fairest free cell for the golden crystal.
+
+    A cell at the same walking distance from both bases that is not a wall,
+    a base or in ``occupied``; of those, the one nearest the centre, then
+    the top-most, then the left-most.
 
     Args:
-        game_map: The duel map the crystals belong to.
-        crystals: The duel crystals.
+        game_map: The map of the match.
+        occupied: Cells that must stay free (where the bots stand).
 
     Returns:
-        The crystals on the Blue half of the map.
+        The cell.
 
-    >>> game_map = GameMap(4, frozenset(), _bases(4))
-    >>> solo_crystals(game_map, {Position(1, 0): 1, Position(2, 3): 1})
-    {Position(x=1, y=0): 1}
+    Raises:
+        MapGenerationError: If there is no such cell.
+
+    >>> open_map = GameMap(4, frozenset(), _bases(4))
+    >>> golden_cell(open_map, [Position(2, 1)])
+    Position(x=1, y=2)
     """
-    blue = game_map.base_of(Side.BLUE)
-    red = game_map.base_of(Side.RED)
-    return {
-        cell: count
-        for cell, count in crystals.items()
-        if manhattan(cell, blue) < manhattan(cell, red)
-    }
+    from_blue = bfs_distances(game_map, game_map.base_of(Side.BLUE))
+    from_red = bfs_distances(game_map, game_map.base_of(Side.RED))
+    blocked = {*occupied, *game_map.bases.values()}
+    centre = (game_map.size - 1) / 2
+    candidates = [
+        cell
+        for cell, steps in from_blue.items()
+        if from_red.get(cell) == steps and cell not in blocked
+    ]
+    if not candidates:
+        message = "no free cell at equal distance from both bases"
+        raise MapGenerationError(message)
+    return min(
+        candidates,
+        key=lambda cell: (
+            abs(cell.x - centre) + abs(cell.y - centre),
+            cell.y,
+            cell.x,
+        ),
+    )
 
 
 def _attempt(
     rng: random.Random, rules: Rules
-) -> tuple[GameMap, dict[Position, int]] | None:
+) -> tuple[GameMap, Crystals] | None:
     """Try to build one map; return ``None`` if it is not valid."""
     size = rules.grid_size
     bases = _bases(size)
@@ -85,26 +108,65 @@ def _attempt(
     ):
         return None
 
-    crystals: set[Position] = set()
-    if not _place_pairs(
-        rng,
-        crystals,
-        rules.crystal_pairs,
-        size,
-        lambda cell: (
-            cell not in walls
-            and cell not in crystals
-            and cell not in bases.values()
-            and cell.x + cell.y != size - 1
-        ),
-    ):
-        return None
-
     game_map = GameMap(size, frozenset(walls), bases)
-    reachable = bfs_distances(game_map, bases[Side.BLUE])
-    if bases[Side.RED] not in reachable or not crystals <= set(reachable):
+    from_blue = bfs_distances(game_map, bases[Side.BLUE])
+    if bases[Side.RED] not in from_blue:
         return None
-    return game_map, dict.fromkeys(sorted(crystals, key=_order), 1)
+    from_red = bfs_distances(game_map, bases[Side.RED])
+    blue_cells = _place_crystals(rng, rules, game_map, from_blue, from_red)
+    if blue_cells is None:
+        return None
+    ordered = sorted(blue_cells, key=_order)
+    crystals = {
+        Side.BLUE: dict.fromkeys(ordered, 1),
+        Side.RED: dict.fromkeys((cell.rotated(size) for cell in ordered), 1),
+    }
+    return game_map, crystals
+
+
+def _place_crystals(
+    rng: random.Random,
+    rules: Rules,
+    game_map: GameMap,
+    from_blue: dict[Position, int],
+    from_red: dict[Position, int],
+) -> set[Position] | None:
+    """Choose Blue's crystal cells; each Red one is the rotated cell.
+
+    ``crystals_per_bot - crystals_per_bot // 2`` cells lie on Blue's half
+    (closer to the Blue base), the rest on Red's half. Cells at equal
+    distance from both bases, bases and unreachable cells are skipped.
+
+    Returns:
+        The cells, or ``None`` if there were not enough suitable ones.
+    """
+    size = game_map.size
+    wanted = {
+        True: rules.crystals_per_bot - rules.crystals_per_bot // 2,
+        False: rules.crystals_per_bot // 2,
+    }
+    chosen: set[Position] = set()
+    used: set[Position] = set()
+    cells = [Position(x, y) for y in range(size) for x in range(size)]
+    rng.shuffle(cells)
+    for cell in cells:
+        partner = cell.rotated(size)
+        blue_steps, red_steps = from_blue.get(cell), from_red.get(cell)
+        if (
+            blue_steps is None
+            or red_steps is None
+            or blue_steps == red_steps
+            or cell in used
+            or partner in used
+            or cell in game_map.bases.values()
+        ):
+            continue
+        own_half = blue_steps < red_steps
+        if wanted[own_half] > 0:
+            wanted[own_half] -= 1
+            chosen.add(cell)
+            used.update({cell, partner})
+    return chosen if not any(wanted.values()) else None
 
 
 def _place_pairs(

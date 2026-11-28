@@ -102,12 +102,12 @@ class CrystalTest(unittest.TestCase):
         state = picture("......", ".B5...", *EMPTY[2:])
         after = blue_moves(state, RIGHT)
         self.assertEqual(after.player(Side.BLUE).carrying, 3)
-        self.assertEqual(after.crystals, {Position(2, 1): 2})
+        self.assertEqual(after.crystals[Side.BLUE], {Position(2, 1): 2})
 
     def test_picking_up_last_crystal_clears_the_cell(self) -> None:
         state = picture("......", ".B*...", *EMPTY[2:])
         after = blue_moves(state, RIGHT)
-        self.assertEqual(after.crystals, {})
+        self.assertEqual(after.crystals[Side.BLUE], {})
 
     def test_full_bot_leaves_crystals(self) -> None:
         state = with_player(
@@ -115,7 +115,26 @@ class CrystalTest(unittest.TestCase):
         )
         after = blue_moves(state, RIGHT)
         self.assertEqual(after.player(Side.BLUE).carrying, 3)
-        self.assertEqual(after.crystals, {Position(2, 1): 1})
+        self.assertEqual(after.crystals[Side.BLUE], {Position(2, 1): 1})
+
+    def test_only_own_crystals_are_picked_up(self) -> None:
+        state = picture("......", ".B+...", *EMPTY[2:4], "....R.", "......")
+        state = with_crystals(state, {Position(2, 1): 2})
+        after = blue_moves(state, RIGHT)
+        self.assertEqual(after.player(Side.BLUE).carrying, 2)
+        self.assertEqual(after.crystals[Side.RED], {Position(2, 1): 1})
+
+    def test_carry_limit_counts_own_crystals_only(self) -> None:
+        state = with_player(
+            picture("......", ".B+...", *EMPTY[2:4], "....R.", "......"),
+            Side.BLUE,
+            carrying=2,
+        )
+        state = with_crystals(state, {Position(2, 1): 3})
+        after = blue_moves(state, RIGHT)
+        self.assertEqual(after.player(Side.BLUE).carrying, 3)
+        self.assertEqual(after.crystals[Side.BLUE], {Position(2, 1): 2})
+        self.assertEqual(after.crystals[Side.RED], {Position(2, 1): 1})
 
     def test_delivery_on_arrival_at_base(self) -> None:
         state = with_player(
@@ -176,7 +195,7 @@ class DisabledBotTest(unittest.TestCase):
         state = with_crystals(state, {Position(1, 1): 2})
         after = resolve_turn(state, {}, RULES)
         self.assertEqual(after.player(Side.BLUE).carrying, 0)
-        self.assertEqual(after.crystals, {Position(1, 1): 2})
+        self.assertEqual(after.crystals[Side.BLUE], {Position(1, 1): 2})
 
     def test_waiting_bot_picks_up_crystals_under_it(self) -> None:
         state = with_crystals(
@@ -184,7 +203,7 @@ class DisabledBotTest(unittest.TestCase):
         )
         after = resolve_turn(state, {}, RULES)
         self.assertEqual(after.player(Side.BLUE).carrying, 2)
-        self.assertEqual(after.crystals, {})
+        self.assertEqual(after.crystals[Side.BLUE], {})
 
     def test_bot_on_base_delivers_without_moving(self) -> None:
         state = with_player(

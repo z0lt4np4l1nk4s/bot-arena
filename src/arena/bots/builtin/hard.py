@@ -5,8 +5,13 @@ This is the most complete example. Each turn it tries, in order:
 1. **Shoot** if the opponent stands in a straight line within range and
    no wall is in the way.
 2. **Set a trap** a few steps ahead on the opponent's likely path.
-3. **Move** towards the best crystal (or home), avoiding the cells where
-   the opponent stood recently, because it may have left a trap there.
+3. **Move** towards the golden crystal, the best own crystal or home,
+   avoiding the cells where the opponent stood recently, because it may
+   have left a trap there.
+
+Only a bot's own crystals can be picked up, so shooting and trapping are
+about slowing the opponent down: a hit stuns it and scatters what it
+carries, which it then has to collect again.
 """
 
 from collections import deque
@@ -27,8 +32,6 @@ from arena.bots.registry import register_builtin
 
 # How many of the opponent's recent positions to remember and avoid.
 TRAIL_LENGTH: Final = 10
-# Skip a crystal if the opponent is at least this many steps closer to it.
-OPPONENT_LEAD: Final = 2
 # Which cells of the opponent's path to consider for a trap. Index 0 is
 # its next step, so these are the cells 2 to 4 steps ahead of it.
 TRAP_STEPS: Final = range(1, 4)
@@ -67,7 +70,8 @@ class HardBot:
         if me.shoot_cooldown > 0:
             return None
         # Hitting a stunned bot that carries nothing gains nothing.
-        if opponent.stunned_turns > 0 and opponent.carrying == 0:
+        carries = opponent.carrying > 0 or opponent.carrying_golden
+        if opponent.stunned_turns > 0 and not carries:
             return None
         for direction in Direction:
             path = bullet_path(
@@ -114,11 +118,15 @@ class HardBot:
     ) -> Position:
         """Guess where the opponent is heading: a crystal or its base."""
         home = state.map.base_of(opponent.side)
+        if opponent.carrying_golden:
+            return home
+        if state.golden is not None:
+            return state.golden
         if opponent.carrying >= state.rules.carry_capacity:
             return home
         steps_to = {
             cell: steps
-            for cell in state.crystals
+            for cell in state.opponent_crystals
             if (
                 steps := distances_from(state.map, cell).get(opponent.position)
             )
@@ -131,12 +139,18 @@ class HardBot:
     # ------------------------------------------------------------- moving
 
     def move(self, state: BotState) -> Action:
-        """Walk towards the chosen crystal, or home."""
+        """Walk towards the golden crystal, the best crystal, or home."""
         me = state.me
+        home = state.map.base_of(me.side)
+        if me.carrying_golden:
+            return self.step_towards(state, home, "bringing the golden home")
+        if state.golden is not None:
+            return self.step_towards(
+                state, state.golden, "racing for the golden"
+            )
         full = me.carrying >= state.rules.carry_capacity
         target = None if full else self.best_crystal(state)
         if target is None:
-            home = state.map.base_of(me.side)
             if me.position == home:
                 return Action.wait("at home")
             return self.step_towards(
@@ -147,11 +161,7 @@ class HardBot:
         )
 
     def best_crystal(self, state: BotState) -> Position | None:
-        """Pick the crystal with the most crystals per step of walking.
-
-        Crystals the opponent will clearly reach first are skipped.
-        """
-        opponent = state.opponent
+        """Pick the own crystal with the most crystals per step of walking."""
         best: tuple[float, int, int, int, Position] | None = None
         for cell, count in state.crystals.items():
             # Measured from the crystal: cached for the whole match.
@@ -159,13 +169,6 @@ class HardBot:
             steps = from_crystal.get(state.me.position)
             if steps is None:
                 continue
-            if opponent is not None:
-                their_steps = from_crystal.get(opponent.position)
-                if (
-                    their_steps is not None
-                    and their_steps + OPPONENT_LEAD <= steps
-                ):
-                    continue
             score = count / (steps + 1)
             candidate = (-score, steps, cell.y, cell.x, cell)
             if best is None or candidate < best:

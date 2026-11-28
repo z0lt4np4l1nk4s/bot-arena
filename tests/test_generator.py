@@ -1,16 +1,32 @@
-"""Tests for the fair map generator."""
+"""Tests for the fair map generator and the golden crystal's cell."""
 
 import unittest
 
 from arena.errors import MapGenerationError
-from arena.map_generator.generator import generate, solo_crystals
+from arena.map_generator.generator import generate, golden_cell
 from arena.map_generator.paths import bfs_distances
 from arena.model.geometry import Position
 from arena.model.side import Side
+from arena.model.state import GameMap
 from arena.rules import Rules
 
 RULES = Rules()
 SEEDS = range(20)
+
+
+def distances(game_map: GameMap) -> dict[Side, dict[Position, int]]:
+    """Walking distances from each base."""
+    return {
+        side: bfs_distances(game_map, game_map.base_of(side)) for side in Side
+    }
+
+
+def on_own_half(
+    cell: Position, side: Side, walking: dict[Side, dict[Position, int]]
+) -> bool:
+    """Whether ``cell`` is closer to ``side``'s base than to the other."""
+    other = Side.RED if side is Side.BLUE else Side.BLUE
+    return walking[side][cell] < walking[other][cell]
 
 
 class GenerateTest(unittest.TestCase):
@@ -27,22 +43,74 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual(game_map.base_of(Side.BLUE), Position(0, 0))
         self.assertEqual(game_map.base_of(Side.RED), Position(19, 19))
 
-    def test_map_is_rotationally_symmetric(self) -> None:
+    def test_walls_are_rotationally_symmetric(self) -> None:
         for seed in SEEDS:
-            game_map, crystals = generate(seed, RULES)
+            game_map, _ = generate(seed, RULES)
             with self.subTest(seed=seed):
                 for wall in game_map.walls:
                     self.assertIn(wall.rotated(20), game_map.walls)
-                for cell in crystals:
-                    self.assertIn(cell.rotated(20), crystals)
+
+    def test_red_crystals_mirror_blue_ones(self) -> None:
+        for seed in SEEDS:
+            _, crystals = generate(seed, RULES)
+            with self.subTest(seed=seed):
+                mirrored = {
+                    cell.rotated(20): count
+                    for cell, count in crystals[Side.BLUE].items()
+                }
+                self.assertEqual(crystals[Side.RED], mirrored)
 
     def test_counts_match_rules(self) -> None:
         game_map, crystals = generate(7, RULES)
         self.assertEqual(len(game_map.walls), 60)  # 15 % of 400 cells
-        self.assertEqual(sum(crystals.values()), 16)
-        self.assertEqual(set(crystals.values()), {1})
+        for side in Side:
+            self.assertEqual(sum(crystals[side].values()), 8)
+            self.assertEqual(set(crystals[side].values()), {1})
 
-    def test_bases_and_their_neighbours_are_free(self) -> None:
+    def test_colours_never_share_a_cell(self) -> None:
+        for seed in SEEDS:
+            _, crystals = generate(seed, RULES)
+            with self.subTest(seed=seed):
+                self.assertTrue(
+                    set(crystals[Side.BLUE]).isdisjoint(crystals[Side.RED])
+                )
+
+    def test_half_of_each_colour_on_each_half(self) -> None:
+        for seed in SEEDS:
+            game_map, crystals = generate(seed, RULES)
+            walking = distances(game_map)
+            for side in Side:
+                own = [
+                    cell
+                    for cell in crystals[side]
+                    if on_own_half(cell, side, walking)
+                ]
+                with self.subTest(seed=seed, side=side):
+                    self.assertEqual(len(own), 4)
+
+    def test_odd_count_puts_more_on_the_own_half(self) -> None:
+        game_map, crystals = generate(3, Rules(crystals_per_bot=5))
+        walking = distances(game_map)
+        own = [
+            cell
+            for cell in crystals[Side.BLUE]
+            if on_own_half(cell, Side.BLUE, walking)
+        ]
+        self.assertEqual((len(crystals[Side.BLUE]), len(own)), (5, 3))
+
+    def test_no_crystal_at_equal_distance_or_on_a_base(self) -> None:
+        for seed in SEEDS:
+            game_map, crystals = generate(seed, RULES)
+            walking = distances(game_map)
+            for side in Side:
+                for cell in crystals[side]:
+                    with self.subTest(seed=seed, cell=cell):
+                        self.assertNotEqual(
+                            walking[Side.BLUE][cell], walking[Side.RED][cell]
+                        )
+                        self.assertNotIn(cell, game_map.bases.values())
+
+    def test_bases_and_their_neighbours_have_no_walls(self) -> None:
         protected = [
             Position(0, 0),
             Position(1, 0),
@@ -54,52 +122,89 @@ class GenerateTest(unittest.TestCase):
             Position(18, 18),
         ]
         for seed in SEEDS:
-            game_map, crystals = generate(seed, RULES)
+            game_map, _ = generate(seed, RULES)
             with self.subTest(seed=seed):
                 for cell in protected:
                     self.assertNotIn(cell, game_map.walls)
-                self.assertNotIn(Position(0, 0), crystals)
-                self.assertNotIn(Position(19, 19), crystals)
 
-    def test_crystals_are_never_on_walls(self) -> None:
+    def test_every_crystal_is_reachable(self) -> None:
         for seed in SEEDS:
             game_map, crystals = generate(seed, RULES)
-            with self.subTest(seed=seed):
-                self.assertTrue(game_map.walls.isdisjoint(crystals))
-
-    def test_every_crystal_reachable_from_both_bases(self) -> None:
-        for seed in SEEDS:
-            game_map, crystals = generate(seed, RULES)
+            walking = distances(game_map)
             for side in Side:
-                reachable = bfs_distances(game_map, game_map.base_of(side))
                 with self.subTest(seed=seed, side=side):
-                    self.assertTrue(set(crystals) <= set(reachable))
+                    self.assertTrue(set(crystals[side]) <= set(walking[side]))
 
-    def test_both_bases_have_equal_path_lengths(self) -> None:
+    def test_both_bots_walk_equally_far_to_their_crystals(self) -> None:
         for seed in SEEDS:
             game_map, crystals = generate(seed, RULES)
-            blue = bfs_distances(game_map, game_map.base_of(Side.BLUE))
-            red = bfs_distances(game_map, game_map.base_of(Side.RED))
+            walking = distances(game_map)
             with self.subTest(seed=seed):
                 self.assertEqual(
-                    sorted(blue[cell] for cell in crystals),
-                    sorted(red[cell] for cell in crystals),
+                    sorted(walking[Side.BLUE][c] for c in crystals[Side.BLUE]),
+                    sorted(walking[Side.RED][c] for c in crystals[Side.RED]),
                 )
 
     def test_impossible_rules_raise(self) -> None:
         with self.assertRaises(MapGenerationError):
-            generate(0, Rules(grid_size=6, crystal_pairs=40))
+            generate(0, Rules(grid_size=6, crystals_per_bot=40))
 
 
-class SoloCrystalsTest(unittest.TestCase):
-    def test_keeps_exactly_eight_crystals_on_blue_half(self) -> None:
-        for seed in SEEDS:
+class GoldenCellTest(unittest.TestCase):
+    def test_golden_cell_is_fair_free_and_central(self) -> None:
+        game_map, _ = generate(5, RULES)
+        walking = distances(game_map)
+        cell = golden_cell(game_map, ())
+        self.assertEqual(walking[Side.BLUE][cell], walking[Side.RED][cell])
+        self.assertTrue(game_map.is_walkable(cell))
+        self.assertNotIn(cell, game_map.bases.values())
+        candidates = [
+            other
+            for other in walking[Side.BLUE]
+            if walking[Side.RED].get(other) == walking[Side.BLUE][other]
+        ]
+        centre = 9.5
+
+        def off_centre(other: Position) -> float:
+            return abs(other.x - centre) + abs(other.y - centre)
+
+        self.assertEqual(
+            off_centre(cell), min(off_centre(other) for other in candidates)
+        )
+
+    def test_golden_cell_avoids_bots(self) -> None:
+        game_map, _ = generate(5, RULES)
+        first = golden_cell(game_map, ())
+        second = golden_cell(game_map, (first,))
+        self.assertNotEqual(first, second)
+
+    def test_open_map_has_a_central_golden_cell(self) -> None:
+        bases = {Side.BLUE: Position(0, 0), Side.RED: Position(3, 3)}
+        open_map = GameMap(4, frozenset(), bases)
+        # (1, 2) and (2, 1) are equally central; the top-most one wins.
+        self.assertEqual(golden_cell(open_map, ()), Position(2, 1))
+
+
+class ManySeedsTest(unittest.TestCase):
+    def test_maps_are_fair_for_many_seeds(self) -> None:
+        for seed in range(200):
             game_map, crystals = generate(seed, RULES)
-            solo = solo_crystals(game_map, crystals)
+            walking = distances(game_map)
+            cell = golden_cell(game_map, ())
             with self.subTest(seed=seed):
-                self.assertEqual(sum(solo.values()), 8)
-                for cell in solo:
-                    self.assertLess(cell.x + cell.y, 19)
+                self.assertEqual(
+                    crystals[Side.RED],
+                    {c.rotated(20): n for c, n in crystals[Side.BLUE].items()},
+                )
+                own = [
+                    c
+                    for c in crystals[Side.BLUE]
+                    if on_own_half(c, Side.BLUE, walking)
+                ]
+                self.assertEqual(len(own), 4)
+                self.assertEqual(
+                    walking[Side.BLUE][cell], walking[Side.RED][cell]
+                )
 
 
 if __name__ == "__main__":

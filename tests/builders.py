@@ -19,9 +19,10 @@ def make_state(
 ) -> GameState:
     """Build a game state from a square text picture.
 
-    ``#`` is a wall, ``B``/``R`` the Blue/Red bot, ``*`` one crystal,
-    ``2``-``9`` that many crystals and ``.`` an empty cell. Bases are always
-    in the top-left and bottom-right corners. Without ``R`` the mode is solo.
+    ``#`` is a wall, ``B``/``R`` the Blue/Red bot, ``*`` one Blue crystal,
+    ``2``-``9`` that many Blue crystals, ``+`` one Red crystal, ``G`` the
+    golden crystal and ``.`` an empty cell. Bases are always in the
+    top-left and bottom-right corners. Without ``R`` the mode is solo.
 
     Args:
         rows: One string per grid row, all of the same length.
@@ -33,7 +34,8 @@ def make_state(
     """
     size = len(rows)
     walls: set[Position] = set()
-    crystals: dict[Position, int] = {}
+    crystals: dict[Side, dict[Position, int]] = {Side.BLUE: {}, Side.RED: {}}
+    golden: Position | None = None
     players: dict[Side, PlayerState] = {}
     for y, row in enumerate(rows):
         for x, char in enumerate(row):
@@ -41,9 +43,13 @@ def make_state(
             if char == "#":
                 walls.add(cell)
             elif char == "*":
-                crystals[cell] = 1
+                crystals[Side.BLUE][cell] = 1
             elif char.isdigit():
-                crystals[cell] = int(char)
+                crystals[Side.BLUE][cell] = int(char)
+            elif char == "+":
+                crystals[Side.RED][cell] = 1
+            elif char == "G":
+                golden = cell
             elif char in _BOT_LETTERS:
                 side = _BOT_LETTERS[char]
                 players[side] = PlayerState(
@@ -53,13 +59,17 @@ def make_state(
         Side.BLUE: Position(0, 0),
         Side.RED: Position(size - 1, size - 1),
     }
+    duel = Side.RED in players
+    if not duel:
+        del crystals[Side.RED]
     return GameState(
-        mode=ModeKind.DUEL if Side.RED in players else ModeKind.SOLO,
+        mode=ModeKind.DUEL if duel else ModeKind.SOLO,
         turn=0,
         max_turns=max_turns,
         map=GameMap(size, frozenset(walls), bases),
         crystals=crystals,
         players=players,
+        golden=golden,
     )
 
 
@@ -76,6 +86,8 @@ def with_player(  # noqa: PLR0913 - one keyword per field is clearest
     free_traps: int | None = None,
     trap_cooldown: int | None = None,
     last_delivery_turn: int | None = None,
+    carrying_golden: bool | None = None,
+    delivered_golden: bool | None = None,
 ) -> GameState:
     """Return ``state`` with some fields of one player changed."""
     old = state.players[side]
@@ -102,12 +114,22 @@ def with_player(  # noqa: PLR0913 - one keyword per field is clearest
             if last_delivery_turn is None
             else last_delivery_turn
         ),
+        carrying_golden=(
+            old.carrying_golden if carrying_golden is None else carrying_golden
+        ),
+        delivered_golden=(
+            old.delivered_golden
+            if delivered_golden is None
+            else delivered_golden
+        ),
     )
     return replace(state, players={**state.players, side: new})
 
 
 def with_crystals(
-    state: GameState, crystals: dict[Position, int]
+    state: GameState,
+    crystals: dict[Position, int],
+    side: Side = Side.BLUE,
 ) -> GameState:
-    """Return ``state`` with a different set of crystals on the ground."""
-    return replace(state, crystals=crystals)
+    """Return ``state`` with other crystals of ``side`` on the ground."""
+    return replace(state, crystals={**state.crystals, side: crystals})

@@ -97,7 +97,7 @@ class Rules:
 
     grid_size = Bounded(default=20, minimum=6, maximum=50)
     wall_percent = Bounded(default=15, minimum=0, maximum=40)
-    crystal_pairs = Bounded(default=8, minimum=1, maximum=40)
+    crystals_per_bot = Bounded(default=8, minimum=1, maximum=40)
     carry_capacity = Bounded(default=3, minimum=1, maximum=10)
     bullet_range = Bounded(default=5, minimum=1, maximum=20)
     shoot_cooldown = Bounded(default=5, minimum=0, maximum=50)

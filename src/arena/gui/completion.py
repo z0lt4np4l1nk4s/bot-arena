@@ -60,8 +60,8 @@ def completions(source: str, line: int, column: int) -> list[Completion]:
     Returns:
         At most :data:`LIMIT` suggestions, sorted ignoring case.
 
-    >>> [c.text for c in completions("x = state.me.carr", 1, 17)]
-    ['carrying']
+    >>> [c.text for c in completions("x = state.me.posi", 1, 17)]
+    ['position']
     """
     lines = source.split("\n")
     if not 1 <= line <= len(lines):

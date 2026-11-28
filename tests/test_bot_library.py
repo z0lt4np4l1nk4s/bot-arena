@@ -3,6 +3,7 @@
 import stat
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from arena.bots.library import (
@@ -16,6 +17,7 @@ from arena.bots.registry import builtin_bots
 from arena.engine.modes import Duel
 from arena.errors import BotFileError
 from arena.model.actions import Action
+from arena.model.geometry import Position
 from arena.model.side import Side
 
 
@@ -116,6 +118,18 @@ class UserBotLibraryTest(unittest.TestCase):
         duel = Duel()
         view = duel.state_for_bot(duel.setup_map(1), Side.BLUE)
         self.assertIsInstance(bot.decide(view), Action)
+
+    def test_template_goes_for_golden(self) -> None:
+        path = self.library.create("starter", TEMPLATE)
+        bot = load_bot_class(path)()
+        duel = Duel()
+        start = duel.setup_map(1)
+        golden = Position(9, 10)
+        state = replace(
+            start, crystals={Side.BLUE: {}, Side.RED: {}}, golden=golden
+        )
+        action = bot.decide(duel.state_for_bot(state, Side.BLUE))
+        self.assertIn("golden", action.message)
 
     def test_copy_of_every_builtin_loads(self) -> None:
         for name in builtin_bots():

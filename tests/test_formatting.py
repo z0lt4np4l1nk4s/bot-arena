@@ -23,7 +23,7 @@ from arena.model.side import Side
 from arena.model.state import Event, EventKind, ModeKind
 from arena.rules import Rules
 from arena.storage.records import MatchSummary, TurnRecord
-from builders import make_state, with_player
+from builders import make_state, with_crystals, with_player
 
 RULES = Rules(grid_size=10)
 EMPTY = "." * 10
@@ -103,6 +103,13 @@ class PlayerStatusTest(unittest.TestCase):
             "carrying 2/3 · shot ready · traps 3",
         )
 
+    def test_status_shows_golden(self) -> None:
+        state = with_player(DUEL, Side.BLUE, carrying_golden=True)
+        self.assertEqual(
+            player_status(state.player(Side.BLUE), RULES),
+            "carrying 0/3 + golden · shot ready · traps 3",
+        )
+
     def test_cooling_down_and_disabled(self) -> None:
         state = with_player(
             DUEL,
@@ -119,10 +126,20 @@ class PlayerStatusTest(unittest.TestCase):
 
 
 class ScoreTextTest(unittest.TestCase):
-    def test_duel_score(self) -> None:
-        state = with_player(DUEL, Side.BLUE, delivered=3)
-        state = with_player(state, Side.RED, delivered=2)
-        self.assertEqual(score_text(state), "Blue 3 : 2 Red")
+    def test_duel_score_shows_progress(self) -> None:
+        state = with_player(DUEL, Side.BLUE, delivered=3, carrying=1)
+        state = with_crystals(state, {Position(5, 5): 4})
+        state = with_player(state, Side.RED, delivered=5)
+        state = with_crystals(state, {Position(6, 6): 3}, Side.RED)
+        self.assertEqual(score_text(state), "Blue 3/8 : 5/8 Red")
+
+    def test_golden_round_is_mentioned(self) -> None:
+        state = with_player(DUEL, Side.BLUE, delivered=8)
+        state = with_player(state, Side.RED, delivered=8)
+        state = replace(state, golden=Position(5, 5))
+        self.assertEqual(
+            score_text(state), "Blue 8/8 : 8/8 Red · golden crystal"
+        )
 
     def test_solo_score_counts_all_crystals(self) -> None:
         solo = make_state(["B.2.......", *[EMPTY] * 9], rules=RULES)

@@ -10,9 +10,9 @@ from arena.model.side import Side
 from arena.rules import Rules
 from arena.storage.records import MatchSummary, RecordedMatch, TurnRecord
 
-# Seed 7 with two Hard bots has traps, a hit with dropped crystals, a
-# refused action and deliveries within the first 180 turns.
-SEED = 7
+# Seed 23 with two Hard bots has shots, traps, a hit with dropped
+# crystals and deliveries within the first 180 turns.
+SEED = 23
 TURNS = 180
 
 

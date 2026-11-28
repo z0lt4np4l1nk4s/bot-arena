@@ -11,7 +11,12 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Final
 
 from arena.gui.effects import Effect, EffectKind
-from arena.gui.map_canvas import DISABLED_COLOUR, SIDE_COLOURS, MapCanvas
+from arena.gui.map_canvas import (
+    DISABLED_COLOUR,
+    GOLDEN_COLOUR,
+    SIDE_COLOURS,
+    MapCanvas,
+)
 
 FRAME_MS: Final = 30
 LONGEST_MS: Final = 300
@@ -48,6 +53,7 @@ class EffectAnimator:
             EffectKind.HIT: self._draw_hit,
             EffectKind.TRAP_TRIGGERED: self._draw_trap_triggered,
             EffectKind.DELIVERED: self._draw_delivered,
+            EffectKind.GOLDEN_APPEARED: self._draw_golden_appeared,
         }
 
     @property
@@ -97,7 +103,7 @@ class EffectAnimator:
         end_x, end_y = self.canvas.cell_center(effect.cells[-1])
         x = start_x + (end_x - start_x) * progress
         y = start_y + (end_y - start_y) * progress
-        colour = SIDE_COLOURS[effect.side]
+        colour = _colour(effect)
         trail = max(0.0, progress - 0.35)
         self.canvas.create_line(
             start_x + (end_x - start_x) * trail,
@@ -123,7 +129,7 @@ class EffectAnimator:
     def _draw_trap_placed(self, effect: Effect, progress: float) -> None:
         """A ring in the owner's colour shrinking onto the cell."""
         size = self.canvas.cell_size * (1.6 - 1.2 * progress)
-        self._ring(effect, size / 2, SIDE_COLOURS[effect.side], 3)
+        self._ring(effect, size / 2, _colour(effect), 3)
 
     def _draw_hit(self, effect: Effect, progress: float) -> None:
         """A growing, thinning flash on the hit bot."""
@@ -159,10 +165,16 @@ class EffectAnimator:
             center_y - half,
             center_x + half,
             center_y + half,
-            outline=SIDE_COLOURS[effect.side],
+            outline=_colour(effect),
             width=3,
             tags=TAG,
         )
+
+    def _draw_golden_appeared(self, effect: Effect, progress: float) -> None:
+        """Two gold rings closing in on the cell where it appears."""
+        for share in (1.0, 0.6):
+            size = self.canvas.cell_size * (0.5 + 2.5 * share * (1 - progress))
+            self._ring(effect, size / 2, GOLDEN_COLOUR, 3)
 
     def _ring(
         self, effect: Effect, radius: float, colour: str, width: int
@@ -178,3 +190,8 @@ class EffectAnimator:
             width=width,
             tags=TAG,
         )
+
+
+def _colour(effect: Effect) -> str:
+    """The colour of an effect: its bot's, or gold for the golden one."""
+    return GOLDEN_COLOUR if effect.side is None else SIDE_COLOURS[effect.side]

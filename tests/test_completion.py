@@ -60,7 +60,9 @@ class MemberCompletionTest(unittest.TestCase):
         self.assertEqual(suggest(source), ["position"])
 
     def test_prefix_filters_ignoring_case(self) -> None:
-        self.assertEqual(suggest("state.me.CARR"), ["carrying"])
+        self.assertEqual(
+            suggest("state.me.CARR"), ["carrying", "carrying_golden"]
+        )
 
     def test_unknown_object_gives_nothing(self) -> None:
         self.assertEqual(suggest("something.unknown."), [])
@@ -93,7 +95,9 @@ class NameCompletionTest(unittest.TestCase):
     def test_cursor_in_the_middle_of_a_line(self) -> None:
         source = "x = state.me.ca + 1"
         found = completions(source, 1, len("x = state.me.ca"))
-        self.assertEqual([c.text for c in found], ["carrying"])
+        self.assertEqual(
+            [c.text for c in found], ["carrying", "carrying_golden"]
+        )
 
     def test_broken_code_does_not_raise(self) -> None:
         for source in ('x = "open', "def (:\n  state.", "\t\t]]]", ""):

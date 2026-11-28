@@ -89,11 +89,19 @@ def _samples(kind: EffectKind) -> tuple[float, ...]:
     elif kind is EffectKind.TRAP_TRIGGERED:
         ring = _add(_tone(520, 500, 0.3, decay=7), _tone(1370, 1340, 0.3))
         sound = _add(_tone(300, 200, 0.06, noise=0.9, seed=2), ring)
-    else:
+    elif kind is EffectKind.DELIVERED:
         sound = [
             *_tone(660, 660, 0.1, decay=2),
             *_tone(880, 880, 0.1, decay=2),
             *_tone(1320, 1320, 0.14, decay=4),
+        ]
+    else:
+        # The golden crystal: a quick, bright run of notes.
+        sound = [
+            *_tone(1047, 1047, 0.07, decay=3),
+            *_tone(1319, 1319, 0.07, decay=3),
+            *_tone(1568, 1568, 0.07, decay=3),
+            *_tone(2093, 2093, 0.16, decay=5),
         ]
     return tuple(sound)
 

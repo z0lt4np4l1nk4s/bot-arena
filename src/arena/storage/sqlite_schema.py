@@ -6,7 +6,7 @@ SQL, for example the average thinking time of a bot.
 
 from typing import Final
 
-SCHEMA_VERSION: Final = 1
+SCHEMA_VERSION: Final = 2
 
 CREATE_STATEMENTS: Final[tuple[str, ...]] = (
     """
@@ -63,6 +63,8 @@ CREATE_STATEMENTS: Final[tuple[str, ...]] = (
         elapsed_ms REAL,
         error TEXT,
         timed_out INTEGER,
+        carrying_golden INTEGER NOT NULL,
+        delivered_golden INTEGER NOT NULL,
         PRIMARY KEY (match_id, turn, side)
     )
     """,
@@ -70,10 +72,11 @@ CREATE_STATEMENTS: Final[tuple[str, ...]] = (
     CREATE TABLE IF NOT EXISTS turn_crystals (
         match_id INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
         turn INTEGER NOT NULL,
+        owner TEXT NOT NULL,
         x INTEGER NOT NULL,
         y INTEGER NOT NULL,
         count INTEGER NOT NULL,
-        PRIMARY KEY (match_id, turn, x, y)
+        PRIMARY KEY (match_id, turn, owner, x, y)
     )
     """,
     """

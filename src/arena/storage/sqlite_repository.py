@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from types import TracebackType
-from typing import TypeAlias
+from typing import Final, TypeAlias
 
 from arena.errors import SchemaVersionError
 from arena.model.actions import Action, ActionKind
@@ -49,6 +49,10 @@ _SUMMARY_COLUMNS = (
 )
 
 
+# The owner stored for the golden crystal, which belongs to nobody.
+GOLDEN_OWNER: Final = "golden"
+
+
 class SqliteMatchRepository(MatchRepository):
     """Keeps matches and solo records in an SQLite file.
 
@@ -62,23 +66,17 @@ class SqliteMatchRepository(MatchRepository):
         Args:
             path: The database file, or ``":memory:"``.
 
+        A file written by an older version holds matches played with
+        older rules, which cannot be shown any more: its tables are
+        dropped and created again, empty.
+
         Raises:
             SchemaVersionError: If a newer version wrote the file.
         """
         self._connection = sqlite3.connect(str(path), check_same_thread=False)
         self._lock = threading.Lock()
-        with self._transaction() as connection:
-            connection.execute("PRAGMA foreign_keys = ON")
-            for statement in CREATE_STATEMENTS:
-                connection.execute(statement)
-            connection.execute(
-                "INSERT OR IGNORE INTO metadata VALUES ('schema_version', ?)",
-                (str(SCHEMA_VERSION),),
-            )
-            stored = connection.execute(
-                "SELECT value FROM metadata WHERE key = 'schema_version'"
-            ).fetchone()[0]
-        if int(stored) > SCHEMA_VERSION:
+        stored = self._stored_version()
+        if stored is not None and stored > SCHEMA_VERSION:
             self._connection.close()
             message = (
                 f"{path} was written by a newer version of Bot Arena "
@@ -86,6 +84,45 @@ class SqliteMatchRepository(MatchRepository):
                 f"{SCHEMA_VERSION})"
             )
             raise SchemaVersionError(message)
+        if stored is not None and stored < SCHEMA_VERSION:
+            self._drop_tables()
+        with self._transaction() as connection:
+            connection.execute("PRAGMA foreign_keys = ON")
+            for statement in CREATE_STATEMENTS:
+                connection.execute(statement)
+            connection.execute(
+                "INSERT OR REPLACE INTO metadata VALUES ('schema_version', ?)",
+                (str(SCHEMA_VERSION),),
+            )
+
+    def _stored_version(self) -> int | None:
+        """The schema version in the file, or ``None`` for a new file."""
+        with self._transaction() as connection:
+            has_metadata = connection.execute(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type = 'table' AND name = 'metadata'"
+            ).fetchone()
+            if has_metadata is None:
+                return None
+            row = connection.execute(
+                "SELECT value FROM metadata WHERE key = 'schema_version'"
+            ).fetchone()
+        return None if row is None else int(row[0])
+
+    def _drop_tables(self) -> None:
+        """Remove every table of an old version."""
+        with self._transaction() as connection:
+            names = [
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' "
+                    "AND name NOT LIKE 'sqlite_%'"
+                )
+            ]
+            # Foreign keys are off on a new connection, so the order of
+            # dropping does not matter.
+            for name in names:
+                connection.execute(f'DROP TABLE "{name}"')
 
     def __enter__(self) -> "SqliteMatchRepository":
         """Use the repository in a ``with`` block."""
@@ -234,8 +271,8 @@ def _insert_match_rows(
         *((record.state, record.replies) for record in match.turns),
     ]
     statements = {
-        "turn_players": 21,
-        "turn_crystals": 5,
+        "turn_players": 23,
+        "turn_crystals": 6,
         "turn_traps": 8,
         "turn_events": 9,
     }
@@ -273,6 +310,8 @@ def _player_rows(
             player.trap_cooldown,
             player.last_delivery_turn,
             *_reply_columns(replies.get(side)),
+            int(player.carrying_golden),
+            int(player.delivered_golden),
         )
 
 
@@ -303,9 +342,13 @@ def _number(value: object) -> float:
 
 
 def _crystal_rows(match_id: int, state: GameState) -> Iterable[Row]:
-    """One row per cell with crystals."""
-    for cell, count in state.crystals.items():
-        yield (match_id, state.turn, cell.x, cell.y, count)
+    """One row per owner and cell with crystals; the golden one too."""
+    for side, crystals in state.crystals.items():
+        for cell, count in crystals.items():
+            yield (match_id, state.turn, side.value, cell.x, cell.y, count)
+    if state.golden is not None:
+        golden = state.golden
+        yield (match_id, state.turn, GOLDEN_OWNER, golden.x, golden.y, 1)
 
 
 def _trap_rows(match_id: int, state: GameState) -> Iterable[Row]:
@@ -420,7 +463,8 @@ def _load(connection: sqlite3.Connection, match_id: int) -> RecordedMatch:
                 turn=turn,
                 max_turns=max_turns,
                 map=game_map,
-                crystals=_crystals(by_turn["turn_crystals"][turn]),
+                crystals=_crystals(by_turn["turn_crystals"][turn], players),
+                golden=_golden(by_turn["turn_crystals"][turn]),
                 players=players,
                 traps=_traps(by_turn["turn_traps"][turn], spent=False),
                 spent_traps=_traps(by_turn["turn_traps"][turn], spent=True),
@@ -457,7 +501,7 @@ def _rows_by_turn(
     """Read the per-turn tables and group their rows by turn."""
     orders = {
         "turn_players": "turn, side",
-        "turn_crystals": "turn, y, x",
+        "turn_crystals": "turn, owner, y, x",
         "turn_traps": "turn, spent, sequence",
         "turn_events": "turn, sequence",
     }
@@ -494,9 +538,11 @@ def _players(
             free_traps=numbers[7],
             trap_cooldown=numbers[8],
             last_delivery_turn=None if row[10] is None else _integer(row[10]),
+            carrying_golden=bool(row[19]),
+            delivered_golden=bool(row[20]),
         )
         if row[11] is not None:
-            replies[side] = _reply(row[11:], turn)
+            replies[side] = _reply(row[11:19], turn)
     return players, replies
 
 
@@ -525,12 +571,24 @@ def _reply(columns: tuple[object, ...], turn: int) -> BotReply:
     )
 
 
-def _crystals(rows: list[tuple[object, ...]]) -> dict[Position, int]:
-    """Rebuild the crystals on the ground."""
-    return {
-        Position(_integer(x), _integer(y)): _integer(count)
-        for x, y, count in rows
-    }
+def _crystals(
+    rows: list[tuple[object, ...]], players: Mapping[Side, PlayerState]
+) -> dict[Side, dict[Position, int]]:
+    """Rebuild each side's crystals on the ground (empty sides too)."""
+    crystals: dict[Side, dict[Position, int]] = {side: {} for side in players}
+    for owner, x, y, count in rows:
+        if owner != GOLDEN_OWNER:
+            cell = Position(_integer(x), _integer(y))
+            crystals[Side(owner)][cell] = _integer(count)
+    return crystals
+
+
+def _golden(rows: list[tuple[object, ...]]) -> Position | None:
+    """Rebuild the golden crystal's cell, if it is on the ground."""
+    for owner, x, y, _ in rows:
+        if owner == GOLDEN_OWNER:
+            return Position(_integer(x), _integer(y))
+    return None
 
 
 def _traps(rows: list[tuple[object, ...]], *, spent: bool) -> tuple[Trap, ...]:

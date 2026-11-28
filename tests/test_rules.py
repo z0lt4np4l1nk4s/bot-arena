@@ -13,7 +13,7 @@ class RulesTest(unittest.TestCase):
             (
                 rules.grid_size,
                 rules.wall_percent,
-                rules.crystal_pairs,
+                rules.crystals_per_bot,
                 rules.carry_capacity,
                 rules.bullet_range,
                 rules.shoot_cooldown,
@@ -94,6 +94,16 @@ class BoundedTest(unittest.TestCase):
     def test_minimum_above_maximum_is_rejected(self) -> None:
         with self.assertRaises(RulesError):
             Bounded(default=3, minimum=5, maximum=1)
+
+
+class RenamedRuleTest(unittest.TestCase):
+    def test_renamed_rule_keeps_its_bounds(self) -> None:
+        self.assertEqual(Rules(crystals_per_bot=40).crystals_per_bot, 40)
+        for value in (0, 41):
+            with self.subTest(value=value), self.assertRaises(RulesError):
+                Rules(crystals_per_bot=value)
+        with self.assertRaises(RulesError):
+            Rules(crystal_pairs=8)
 
 
 if __name__ == "__main__":

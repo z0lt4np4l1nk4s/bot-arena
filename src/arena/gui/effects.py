@@ -22,6 +22,7 @@ class EffectKind(Enum):
     HIT = "hit"
     TRAP_TRIGGERED = "trap_triggered"
     DELIVERED = "delivered"
+    GOLDEN_APPEARED = "golden_appeared"
 
 
 @dataclass(frozen=True)
@@ -30,10 +31,12 @@ class Effect:
 
     For a shot the cells are the shooter's cell followed by the bullet's
     path; for every other effect they are the one cell where it happened.
+    The golden crystal's appearance belongs to nobody (``side`` is
+    ``None``).
     """
 
     kind: EffectKind
-    side: Side
+    side: Side | None
     cells: tuple[Position, ...]
 
 
@@ -75,4 +78,8 @@ def turn_effects(previous: GameState, current: GameState) -> list[Effect]:
         for event in current.events
         if event.kind in _EVENT_EFFECTS
     )
+    if current.golden is not None and not previous.golden_round:
+        effects.append(
+            Effect(EffectKind.GOLDEN_APPEARED, None, (current.golden,))
+        )
     return sorted(effects, key=lambda effect: _ORDER[effect.kind])

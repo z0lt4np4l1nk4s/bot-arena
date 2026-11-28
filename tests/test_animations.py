@@ -19,6 +19,7 @@ EFFECTS = [
     Effect(EffectKind.HIT, Side.RED, (Position(3, 1),)),
     Effect(EffectKind.TRAP_TRIGGERED, Side.BLUE, (Position(6, 6),)),
     Effect(EffectKind.DELIVERED, Side.RED, (Position(19, 19),)),
+    Effect(EffectKind.GOLDEN_APPEARED, None, (Position(9, 10),)),
 ]
 
 

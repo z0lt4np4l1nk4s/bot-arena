@@ -77,6 +77,8 @@ class PlayerState:
     trap_cooldown: int = 0
     # The turn of the latest delivery; breaks a tie in delivered crystals.
     last_delivery_turn: int | None = None
+    carrying_golden: bool = False
+    delivered_golden: bool = False
 
     @property
     def is_disabled(self) -> bool:
@@ -95,6 +97,7 @@ class OpponentView:
     shoot_cooldown: int
     stunned_turns: int
     trapped_turns: int
+    carrying_golden: bool = False
 
     @classmethod
     def of(cls, player: PlayerState) -> "OpponentView":
@@ -107,6 +110,7 @@ class OpponentView:
             shoot_cooldown=player.shoot_cooldown,
             stunned_turns=player.stunned_turns,
             trapped_turns=player.trapped_turns,
+            carrying_golden=player.carrying_golden,
         )
 
 
@@ -134,32 +138,58 @@ class Event:
 
 @dataclass(frozen=True)
 class GameState:
-    """The complete state of a match after a turn."""
+    """The complete state of a match after a turn.
+
+    Every bot has crystals of its own colour: ``crystals`` maps each side
+    to its crystals on the ground. ``golden`` is the golden crystal on the
+    ground, which appears only when both bots finish in the same turn.
+    """
 
     mode: ModeKind
     turn: int
     max_turns: int
     map: GameMap
-    crystals: Mapping[Position, int]
+    crystals: Mapping[Side, Mapping[Position, int]]
     players: Mapping[Side, PlayerState]
     traps: tuple[Trap, ...] = ()
     spent_traps: tuple[Trap, ...] = ()
     events: tuple[Event, ...] = ()
+    golden: Position | None = None
 
     def player(self, side: Side) -> PlayerState:
         """Return the state of the bot playing ``side``."""
         return self.players[side]
 
+    def crystals_left(self, side: Side) -> int:
+        """``side``'s crystals not yet delivered: on the ground or carried."""
+        on_ground = sum(self.crystals.get(side, {}).values())
+        player = self.players.get(side)
+        return on_ground + (player.carrying if player is not None else 0)
+
+    def has_completed(self, side: Side) -> bool:
+        """Whether ``side`` has delivered all of its crystals."""
+        return self.crystals_left(side) == 0
+
     @property
-    def crystals_left(self) -> int:
-        """Crystals not yet delivered: on the ground plus carried."""
-        carried = sum(player.carrying for player in self.players.values())
-        return sum(self.crystals.values()) + carried
+    def golden_round(self) -> bool:
+        """Whether the golden crystal is on the ground or being carried."""
+        carried = any(p.carrying_golden for p in self.players.values())
+        return self.golden is not None or carried
 
     @property
     def is_finished(self) -> bool:
-        """Whether the turn limit is reached or every crystal delivered."""
-        return self.turn >= self.max_turns or self.crystals_left == 0
+        """Whether the match is over.
+
+        It is over at the turn limit, when a bot delivered the golden
+        crystal, or when exactly one bot has delivered all its crystals
+        (if both did in the same turn, the golden crystal decides).
+        """
+        if self.turn >= self.max_turns:
+            return True
+        if any(p.delivered_golden for p in self.players.values()):
+            return True
+        completed = [side for side in self.players if self.has_completed(side)]
+        return len(completed) == 1
 
 
 @dataclass(frozen=True)
@@ -170,7 +200,10 @@ class BotState:
     max_turns: int
     mode: ModeKind
     map: GameMap
+    # The bot's own crystals; it can pick up only these.
     crystals: Mapping[Position, int]
+    opponent_crystals: Mapping[Position, int]
+    golden: Position | None
     me: PlayerState
     my_traps: tuple[Trap, ...]
     opponent: OpponentView | None

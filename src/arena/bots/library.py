@@ -22,7 +22,7 @@ _REGISTRY_LINES: Final = frozenset(
 )
 _NAME_LINE: Final = re.compile(r"""^(\s+)name\s*=\s*(["']).*\2\s*$""")
 
-TEMPLATE: Final = '''"""My bot: brings the nearest crystal home.
+TEMPLATE: Final = '''"""My bot: brings its nearest crystal home.
 
 Change decide() to make it smarter. Everything a bot needs comes from
 arena.api: Action, Direction, Position, BotState and the helpers
@@ -39,7 +39,13 @@ class MyBot:
         me = state.me
         home = state.map.base_of(me.side)
         full = me.carrying == state.rules.carry_capacity
-        if full or (me.carrying > 0 and not state.crystals):
+        if me.carrying_golden:
+            target = home
+            reason = "bringing the golden crystal home"
+        elif state.golden is not None:
+            target = state.golden
+            reason = "going for the golden crystal"
+        elif full or (me.carrying > 0 and not state.crystals):
             target = home
             reason = f"going home with {me.carrying}"
         elif state.crystals:

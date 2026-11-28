@@ -1,4 +1,4 @@
-"""Medium: walks to the nearest crystal and brings it home.
+"""Medium: walks to its nearest crystal and brings it home.
 
 It never shoots or places traps. It shows how to use the path helpers
 from ``arena.api`` and how to explain each decision in the message.
@@ -10,22 +10,29 @@ from arena.bots.registry import register_builtin
 
 @register_builtin
 class MediumBot:
-    """Collects the nearest crystals and delivers them when full."""
+    """Collects its nearest crystals and delivers them when full."""
 
     name = "Medium"
 
     def decide(self, state: BotState) -> Action:
-        """Go for the nearest crystal, or home when full or done."""
+        """Go for the golden or the nearest crystal, or home."""
         me = state.me
+        if me.carrying_golden:
+            return step_towards(
+                state, state.map.base_of(me.side), "bringing the golden home"
+            )
+        if state.golden is not None:
+            return step_towards(state, state.golden, "going for the golden")
         full = me.carrying >= state.rules.carry_capacity
         target = None if full else nearest_crystal(state)
         if target is None:
             return go_home(state)
         crystal, steps = target
+        unit = "step" if steps == 1 else "steps"
         return step_towards(
             state,
             crystal,
-            f"crystal at ({crystal.x}, {crystal.y}), {steps} steps",
+            f"crystal at ({crystal.x}, {crystal.y}), {steps} {unit}",
         )
 
 

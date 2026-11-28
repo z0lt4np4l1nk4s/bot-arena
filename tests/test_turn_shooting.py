@@ -87,7 +87,7 @@ class ShootingTest(unittest.TestCase):
         self.assertEqual((red.carrying, red.stunned_turns), (0, 2))
         # Up, down and left of the hit bot, one crystal each.
         self.assertEqual(
-            after.crystals,
+            after.crystals[Side.RED],
             {Position(4, 0): 1, Position(4, 2): 1, Position(3, 1): 1},
         )
         dropped = [
@@ -107,15 +107,15 @@ class ShootingTest(unittest.TestCase):
         )
         after = play(state, Action.shoot(RIGHT))
         self.assertEqual(
-            after.crystals,
+            after.crystals[Side.RED],
             {Position(3, 1): 1, Position(5, 1): 1, Position(3, 0): 1},
         )
 
     def test_scattered_crystals_skip_the_other_bot(self) -> None:
         state = with_player(picture(EMPTY, ".BR......."), Side.RED, carrying=3)
         after = play(state, Action.shoot(RIGHT))
-        self.assertNotIn(Position(1, 1), after.crystals)
-        self.assertEqual(sum(after.crystals.values()), 3)
+        self.assertNotIn(Position(1, 1), after.crystals[Side.RED])
+        self.assertEqual(sum(after.crystals[Side.RED].values()), 3)
 
     def test_hit_without_crystals_drops_nothing(self) -> None:
         after = play(picture(EMPTY, ".B..R....."), Action.shoot(RIGHT))
@@ -128,13 +128,29 @@ class ShootingTest(unittest.TestCase):
         self.assertEqual(state.player(Side.RED).carrying, 0)
         self.assertEqual(state.player(Side.RED).position, Position(4, 1))
 
-    def test_opponent_can_take_scattered_crystals(self) -> None:
+    def test_scattered_crystals_keep_their_owner(self) -> None:
+        # Changed with the coloured crystals: the shooter walks over Red's
+        # scattered crystals and cannot take them.
         state = with_player(picture(EMPTY, ".BR......."), Side.RED, carrying=3)
         state = play(state, Action.shoot(RIGHT))
         state = play(state, Action.move(UP))
         state = play(state, Action.move(RIGHT))
         self.assertEqual(state.player(Side.BLUE).position, Position(2, 0))
-        self.assertEqual(state.player(Side.BLUE).carrying, 1)
+        self.assertEqual(state.player(Side.BLUE).carrying, 0)
+        self.assertEqual(sum(state.crystals[Side.RED].values()), 3)
+
+    def test_owner_collects_its_scattered_crystals_after_the_stun(
+        self,
+    ) -> None:
+        state = with_player(picture(EMPTY, ".B..R....."), Side.RED, carrying=1)
+        state = play(state, Action.shoot(RIGHT))
+        dropped = next(iter(state.crystals[Side.RED]))
+        self.assertEqual(dropped, Position(4, 0))
+        state = play(state)
+        state = play(state)
+        state = play(state, red=Action.move(UP))
+        self.assertEqual(state.player(Side.RED).carrying, 1)
+        self.assertEqual(state.crystals[Side.RED], {})
 
     def test_cooldown_blocks_next_five_turns(self) -> None:
         state = play(picture(EMPTY, ".B......R."), Action.shoot(RIGHT))

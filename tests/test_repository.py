@@ -3,6 +3,7 @@
 The same contract runs against both implementations.
 """
 
+import contextlib
 import dataclasses
 import sqlite3
 import tempfile
@@ -11,6 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from arena.errors import SchemaVersionError
+from arena.model.geometry import Position
 from arena.model.side import Side
 from arena.model.state import EventKind, ModeKind
 from arena.storage.records import RecordedMatch, SoloRecord
@@ -19,6 +21,34 @@ from arena.storage.sqlite_repository import SqliteMatchRepository
 from recorded import record_match
 
 RECORDED: RecordedMatch = record_match()
+
+
+def with_golden(match: RecordedMatch) -> RecordedMatch:
+    """``match`` whose last turn has a golden crystal and both flags set.
+
+    Blue's crystals on the ground are emptied, so one side has an empty
+    crystal mapping that must survive saving too.
+    """
+    last = match.turns[-1]
+    players = {
+        Side.BLUE: dataclasses.replace(
+            last.state.player(Side.BLUE), carrying_golden=True
+        ),
+        Side.RED: dataclasses.replace(
+            last.state.player(Side.RED), delivered_golden=True
+        ),
+    }
+    state = dataclasses.replace(
+        last.state,
+        golden=Position(9, 10),
+        players=players,
+        crystals={**last.state.crystals, Side.BLUE: {}},
+    )
+    turns = (*match.turns[:-1], dataclasses.replace(last, state=state))
+    return dataclasses.replace(match, turns=turns)
+
+
+WITH_GOLDEN = with_golden(RECORDED)
 
 
 def with_summary(match: RecordedMatch, **changes: object) -> RecordedMatch:
@@ -71,6 +101,16 @@ class Contracts:
 
             self.assertNotEqual(shots(RECORDED), [])
             self.assertEqual(shots(loaded), shots(RECORDED))
+
+        def test_crystal_owners_and_golden_survive_saving(self) -> None:
+            match_id = self.repository.save_match(WITH_GOLDEN)
+            loaded = self.repository.load_match(match_id)
+            last = loaded.turns[-1].state
+            self.assertEqual(last, WITH_GOLDEN.turns[-1].state)
+            self.assertEqual(last.golden, Position(9, 10))
+            self.assertTrue(last.player(Side.BLUE).carrying_golden)
+            self.assertTrue(last.player(Side.RED).delivered_golden)
+            self.assertEqual(set(last.crystals), {Side.BLUE, Side.RED})
 
         def test_ids_increase(self) -> None:
             first = self.repository.save_match(RECORDED)
@@ -200,6 +240,34 @@ class SqliteRepositoryTest(Contracts.Repository):
                     f"SELECT COUNT(*) FROM {table}"
                 ).fetchone()[0]
                 self.assertEqual(count, 0, table)
+
+    def test_old_database_starts_again_empty(self) -> None:
+        self.repository.save_match(RECORDED)
+        self.repository.close()
+        # The crystal table of version 1 had no owner column.
+        with contextlib.closing(sqlite3.connect(self.path)) as connection:
+            connection.execute(
+                "UPDATE metadata SET value = '1' WHERE key = 'schema_version'"
+            )
+            connection.execute("DROP TABLE turn_crystals")
+            connection.execute(
+                "CREATE TABLE turn_crystals (match_id INTEGER, turn INTEGER, "
+                "x INTEGER, y INTEGER, count INTEGER)"
+            )
+            connection.commit()
+        reopened = SqliteMatchRepository(self.path)
+        self.addCleanup(reopened.close)
+        self.assertEqual(reopened.list_matches(), [])
+        match_id = reopened.save_match(WITH_GOLDEN)
+        self.assertEqual(
+            reopened.load_match(match_id).turns[-1].state,
+            WITH_GOLDEN.turns[-1].state,
+        )
+        with contextlib.closing(sqlite3.connect(self.path)) as connection:
+            version = connection.execute(
+                "SELECT value FROM metadata WHERE key = 'schema_version'"
+            ).fetchone()[0]
+        self.assertEqual(version, "2")
 
     def test_newer_schema_is_rejected(self) -> None:
         with sqlite3.connect(self.path) as connection:

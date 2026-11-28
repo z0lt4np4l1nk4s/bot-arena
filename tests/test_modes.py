@@ -19,7 +19,7 @@ from builders import with_player
 
 def free_cell(state: GameState) -> Position:
     """A walkable cell away from both bots: the crystal nearest Blue."""
-    return min(state.crystals, key=lambda cell: cell.x + cell.y)
+    return min(state.crystals[Side.BLUE], key=lambda cell: cell.x + cell.y)
 
 
 class RegistryTest(unittest.TestCase):
@@ -39,15 +39,17 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(state.player(Side.BLUE).position, Position(0, 0))
         self.assertEqual(state.player(Side.RED).position, Position(19, 19))
         self.assertEqual(state.player(Side.RED).free_traps, 3)
-        self.assertEqual(
-            (state.turn, state.max_turns, state.crystals_left), (0, 200, 16)
-        )
+        self.assertEqual((state.turn, state.max_turns), (0, 200))
+        self.assertEqual(state.crystals_left(Side.BLUE), 8)
+        self.assertEqual(state.crystals_left(Side.RED), 8)
+        self.assertIsNone(state.golden)
 
     def test_solo_setup(self) -> None:
         state = Solo().setup_map(5)
         self.assertEqual(state.mode, ModeKind.SOLO)
         self.assertEqual(set(state.players), {Side.BLUE})
-        self.assertEqual((state.max_turns, state.crystals_left), (300, 8))
+        self.assertEqual(state.max_turns, 300)
+        self.assertEqual(state.crystals_left(Side.BLUE), 8)
 
     def test_same_seed_same_start(self) -> None:
         self.assertEqual(Duel().setup_map(9), Duel().setup_map(9))
@@ -94,12 +96,24 @@ class BotViewTest(unittest.TestCase):
         state = duel.setup_map(1)
         view = duel.state_for_bot(state, Side.BLUE)
         view.crystals.clear()  # type: ignore[attr-defined]
-        self.assertEqual(state.crystals_left, 16)
+        self.assertEqual(state.crystals_left(Side.BLUE), 8)
 
     def test_solo_bot_has_no_opponent(self) -> None:
         solo = Solo()
         state = solo.setup_map(1)
-        self.assertIsNone(solo.state_for_bot(state, Side.BLUE).opponent)
+        view = solo.state_for_bot(state, Side.BLUE)
+        self.assertIsNone(view.opponent)
+        self.assertEqual(view.opponent_crystals, {})
+
+    def test_bot_sees_own_and_opponent_crystals_and_golden(self) -> None:
+        duel = Duel()
+        state = replace(duel.setup_map(1), golden=Position(9, 10))
+        for side, other in ((Side.BLUE, Side.RED), (Side.RED, Side.BLUE)):
+            view = duel.state_for_bot(state, side)
+            with self.subTest(side=side):
+                self.assertEqual(view.crystals, state.crystals[side])
+                self.assertEqual(view.opponent_crystals, state.crystals[other])
+                self.assertEqual(view.golden, Position(9, 10))
 
 
 class StepTest(unittest.TestCase):
@@ -156,6 +170,44 @@ class ResultTest(unittest.TestCase):
         )
         self.assertIsNone(duel.winner(state))
 
+    def test_first_to_complete_wins_at_once(self) -> None:
+        duel = Duel()
+        start = duel.setup_map(1)
+        state = replace(
+            start, crystals={**start.crystals, Side.RED: {}}, turn=60
+        )
+        state = with_player(state, Side.BLUE, delivered=7)
+        state = with_player(state, Side.RED, delivered=4)
+        self.assertTrue(duel.is_over(state))
+        self.assertIs(duel.winner(state), Side.RED)
+
+    def test_golden_delivery_wins(self) -> None:
+        duel = Duel()
+        state = replace(
+            duel.setup_map(1), crystals={Side.BLUE: {}, Side.RED: {}}
+        )
+        state = with_player(state, Side.BLUE, delivered=8)
+        state = with_player(
+            state, Side.RED, delivered=8, delivered_golden=True
+        )
+        self.assertTrue(duel.is_over(state))
+        self.assertIs(duel.winner(state), Side.RED)
+
+    def test_golden_round_ending_at_the_limit_is_a_draw(self) -> None:
+        duel = Duel()
+        state = replace(
+            duel.setup_map(1),
+            crystals={Side.BLUE: {}, Side.RED: {}},
+            golden=Position(9, 10),
+            turn=200,
+        )
+        for side in Side:
+            state = with_player(
+                state, side, delivered=8, last_delivery_turn=150
+            )
+        self.assertTrue(duel.is_over(state))
+        self.assertIsNone(duel.winner(state))
+
     def test_duel_ends_at_turn_200(self) -> None:
         duel = Duel()
         state = duel.setup_map(1)
@@ -164,9 +216,16 @@ class ResultTest(unittest.TestCase):
 
     def test_solo_turns_used_when_all_delivered(self) -> None:
         solo = Solo()
-        state = replace(solo.setup_map(1), crystals={}, turn=57)
+        state = replace(solo.setup_map(1), crystals={Side.BLUE: {}}, turn=57)
         self.assertEqual(solo.turns_used(state), 57)
         self.assertIs(solo.winner(state), Side.BLUE)
+
+    def test_solo_has_only_blue_crystals_from_the_duel_map(self) -> None:
+        duel_start, solo_start = Duel().setup_map(4), Solo().setup_map(4)
+        self.assertEqual(set(solo_start.crystals), {Side.BLUE})
+        self.assertEqual(
+            solo_start.crystals[Side.BLUE], duel_start.crystals[Side.BLUE]
+        )
 
     def test_solo_not_finished_returns_none(self) -> None:
         solo = Solo()

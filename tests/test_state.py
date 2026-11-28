@@ -17,27 +17,44 @@ BASES = {Side.BLUE: Position(0, 0), Side.RED: Position(5, 5)}
 SMALL_MAP = GameMap(6, frozenset({Position(2, 2)}), BASES)
 
 
-def make_game_state(
+ONE_EACH = {Side.BLUE: {Position(1, 1): 1}, Side.RED: {Position(4, 4): 1}}
+
+
+def make_game_state(  # noqa: PLR0913 - one keyword per field is clearest
     *,
-    crystals: dict[Position, int] | None = None,
+    crystals: dict[Side, dict[Position, int]] | None = None,
     blue_carrying: int = 0,
+    red_carrying: int = 0,
     turn: int = 0,
     max_turns: int = 200,
+    golden: Position | None = None,
 ) -> GameState:
-    """Build a small duel state with one crystal by default."""
+    """Build a small duel state with one crystal per bot by default."""
     return GameState(
         mode=ModeKind.DUEL,
         turn=turn,
         max_turns=max_turns,
         map=SMALL_MAP,
-        crystals={Position(1, 1): 1} if crystals is None else crystals,
+        crystals=ONE_EACH if crystals is None else crystals,
         players={
             Side.BLUE: PlayerState(
                 Side.BLUE, Position(0, 0), carrying=blue_carrying
             ),
-            Side.RED: PlayerState(Side.RED, Position(5, 5)),
+            Side.RED: PlayerState(
+                Side.RED, Position(5, 5), carrying=red_carrying
+            ),
         },
+        golden=golden,
     )
+
+
+def with_player_fields(
+    state: GameState, side: Side, **changes: object
+) -> GameState:
+    """``state`` with some fields of one player changed."""
+    # Field names vary per test, so they cannot be typed here.
+    player = replace(state.player(side), **changes)  # type: ignore[arg-type]
+    return replace(state, players={**state.players, side: player})
 
 
 class GameMapTest(unittest.TestCase):
@@ -72,6 +89,10 @@ class PlayerStateTest(unittest.TestCase):
             (Side.RED, Position(4, 4), 2, 5),
         )
 
+    def test_opponent_view_shows_the_golden_crystal(self) -> None:
+        player = PlayerState(Side.RED, Position(4, 4), carrying_golden=True)
+        self.assertTrue(OpponentView.of(player).carrying_golden)
+
     def test_opponent_view_hides_trap_information(self) -> None:
         view = OpponentView.of(
             PlayerState(
@@ -83,18 +104,72 @@ class PlayerStateTest(unittest.TestCase):
 
 
 class GameStateTest(unittest.TestCase):
-    def test_crystals_left_counts_ground_and_carried(self) -> None:
-        state = make_game_state(crystals={Position(1, 1): 2}, blue_carrying=1)
-        self.assertEqual(state.crystals_left, 3)
+    def test_crystals_left_counts_ground_and_carried_per_side(self) -> None:
+        state = make_game_state(
+            crystals={
+                Side.BLUE: {Position(1, 1): 2},
+                Side.RED: {Position(4, 4): 1, Position(3, 4): 1},
+            },
+            blue_carrying=1,
+            red_carrying=3,
+        )
+        self.assertEqual(state.crystals_left(Side.BLUE), 3)
+        self.assertEqual(state.crystals_left(Side.RED), 5)
 
-    def test_finished_when_turn_limit_reached(self) -> None:
+    def test_one_completed_bot_finishes_a_duel(self) -> None:
+        state = make_game_state(
+            crystals={Side.BLUE: {}, Side.RED: {Position(4, 4): 1}}
+        )
+        self.assertTrue(state.has_completed(Side.BLUE))
+        self.assertFalse(state.has_completed(Side.RED))
+        self.assertTrue(state.is_finished)
+
+    def test_carried_crystals_are_not_completed(self) -> None:
+        state = make_game_state(
+            crystals={Side.BLUE: {}, Side.RED: {Position(4, 4): 1}},
+            blue_carrying=1,
+        )
+        self.assertFalse(state.has_completed(Side.BLUE))
+        self.assertFalse(state.is_finished)
+
+    def test_both_completed_is_not_finished(self) -> None:
+        state = make_game_state(crystals={Side.BLUE: {}, Side.RED: {}})
+        self.assertFalse(state.is_finished)
+
+    def test_delivered_golden_finishes(self) -> None:
+        state = make_game_state(crystals={Side.BLUE: {}, Side.RED: {}})
+        state = with_player_fields(state, Side.RED, delivered_golden=True)
+        self.assertTrue(state.is_finished)
+
+    def test_turn_limit_finishes(self) -> None:
         self.assertTrue(make_game_state(turn=200, max_turns=200).is_finished)
-
-    def test_finished_when_no_crystals_left(self) -> None:
-        self.assertTrue(make_game_state(crystals={}).is_finished)
 
     def test_not_finished_during_play(self) -> None:
         self.assertFalse(make_game_state(turn=10).is_finished)
+
+    def test_golden_round(self) -> None:
+        empty: dict[Side, dict[Position, int]] = {Side.BLUE: {}, Side.RED: {}}
+        self.assertFalse(make_game_state(crystals=empty).golden_round)
+        on_ground = make_game_state(crystals=empty, golden=Position(3, 2))
+        self.assertTrue(on_ground.golden_round)
+        carried = with_player_fields(
+            make_game_state(crystals=empty), Side.BLUE, carrying_golden=True
+        )
+        self.assertTrue(carried.golden_round)
+
+    def test_solo_finishes_when_blue_completes(self) -> None:
+        solo = replace(
+            make_game_state(crystals={Side.BLUE: {}}),
+            mode=ModeKind.SOLO,
+            players={Side.BLUE: PlayerState(Side.BLUE, Position(0, 0))},
+        )
+        self.assertTrue(solo.is_finished)
+        unfinished = replace(solo, crystals={Side.BLUE: {Position(1, 1): 1}})
+        self.assertFalse(unfinished.is_finished)
+
+    def test_a_side_without_crystals_has_none_left(self) -> None:
+        solo = make_game_state(crystals={Side.BLUE: {Position(1, 1): 1}})
+        self.assertEqual(solo.crystals_left(Side.RED), 0)
 
     def test_player_lookup(self) -> None:
         state = make_game_state(blue_carrying=2)

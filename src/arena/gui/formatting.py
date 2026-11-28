@@ -87,7 +87,8 @@ def player_status(player: PlayerState, rules: Rules) -> str:
         else f"shot in {player.shoot_cooldown}"
     )
     parts = [
-        f"carrying {player.carrying}/{rules.carry_capacity}",
+        f"carrying {player.carrying}/{rules.carry_capacity}"
+        + (" + golden" if player.carrying_golden else ""),
         shot,
         f"traps {player.free_traps}",
     ]
@@ -105,14 +106,21 @@ def score_text(state: GameState) -> str:
         state: The state to describe.
 
     Returns:
-        ``"Blue 3 : 2 Red"`` in a duel, ``"Delivered 3 of 8"`` in solo.
+        ``"Blue 3/8 : 5/8 Red"`` in a duel (with ``" · golden crystal"``
+        while it is in play), ``"Delivered 3 of 8"`` in solo.
     """
+
+    def progress(side: Side) -> tuple[int, int]:
+        delivered = state.player(side).delivered
+        return delivered, delivered + state.crystals_left(side)
+
     if state.mode is ModeKind.SOLO:
-        delivered = state.player(Side.BLUE).delivered
-        return f"Delivered {delivered} of {delivered + state.crystals_left}"
-    blue = state.player(Side.BLUE).delivered
-    red = state.player(Side.RED).delivered
-    return f"Blue {blue} : {red} Red"
+        delivered, total = progress(Side.BLUE)
+        return f"Delivered {delivered} of {total}"
+    blue, blue_total = progress(Side.BLUE)
+    red, red_total = progress(Side.RED)
+    score = f"Blue {blue}/{blue_total} : {red}/{red_total} Red"
+    return f"{score} · golden crystal" if state.golden_round else score
 
 
 def bot_label(source: BotSource) -> str:

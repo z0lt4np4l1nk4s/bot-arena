@@ -117,7 +117,7 @@ def describe_result(match: RecordedMatch) -> str:
         bot = summary.bots[Side.BLUE]
         if summary.solo_turns_used is not None:
             return f"Solo ({bot}): finished in {summary.solo_turns_used} turns"
-        total = match.initial_state.crystals_left
+        total = match.initial_state.crystals_left(Side.BLUE)
         delivered = summary.delivered[Side.BLUE]
         return f"Solo ({bot}): did not finish ({delivered} of {total})"
     blue, red = summary.delivered[Side.BLUE], summary.delivered[Side.RED]

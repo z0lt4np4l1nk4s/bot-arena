@@ -12,7 +12,7 @@ from dataclasses import replace
 from typing import ClassVar
 
 from arena.engine.turn import resolve_turn
-from arena.map_generator.generator import generate, solo_crystals
+from arena.map_generator.generator import generate
 from arena.model.actions import Action, ActionKind
 from arena.model.geometry import Position
 from arena.model.side import Side
@@ -107,7 +107,9 @@ class GameMode(ABC):
             max_turns=state.max_turns,
             mode=state.mode,
             map=state.map,
-            crystals=dict(state.crystals),
+            crystals=dict(state.crystals.get(side, {})),
+            opponent_crystals=dict(state.crystals.get(side.opponent, {})),
+            golden=state.golden,
             me=state.player(side),
             my_traps=tuple(t for t in state.traps if t.owner is side),
             opponent=None if opponent is None else OpponentView.of(opponent),
@@ -154,7 +156,7 @@ class GameMode(ABC):
     def _start_state(
         self,
         game_map: GameMap,
-        crystals: Mapping[Position, int],
+        crystals: Mapping[Side, Mapping[Position, int]],
         max_turns: int,
     ) -> GameState:
         """Build turn 0 with every side's bot standing on its base."""
@@ -171,13 +173,13 @@ class GameMode(ABC):
             turn=0,
             max_turns=max_turns,
             map=game_map,
-            crystals=dict(crystals),
+            crystals={side: dict(cells) for side, cells in crystals.items()},
             players=players,
         )
 
 
 class Duel(GameMode):
-    """Two bots compete for all crystals; more delivered crystals wins."""
+    """Two bots race to deliver all crystals of their own colour."""
 
     kind = ModeKind.DUEL
     sides = (Side.BLUE, Side.RED)
@@ -193,11 +195,19 @@ class Duel(GameMode):
         return True
 
     def winner(self, state: GameState) -> Side | None:
-        """The side with more delivered crystals.
+        """Who won (``None`` for a draw or a match still being played).
 
-        With equal scores, the side that delivered its last crystal in an
-        earlier turn wins; if that is equal too, it is a draw (``None``).
+        The bot that delivered the golden crystal wins; otherwise the only
+        bot that delivered all its crystals. At the turn limit the bot
+        with more delivered crystals wins; with equal scores the one that
+        delivered its last crystal in an earlier turn; else it is a draw.
         """
+        for side, player in state.players.items():
+            if player.delivered_golden:
+                return side
+        completed = [s for s in state.players if state.has_completed(s)]
+        if len(completed) == 1:
+            return completed[0]
         blue, red = state.player(Side.BLUE), state.player(Side.RED)
         if blue.delivered != red.delivered:
             return Side.BLUE if blue.delivered > red.delivered else Side.RED
@@ -208,17 +218,17 @@ class Duel(GameMode):
 
 
 class Solo(GameMode):
-    """One bot delivers the crystals on its half as fast as it can."""
+    """One bot delivers its crystals as fast as it can."""
 
     kind = ModeKind.SOLO
     sides = (Side.BLUE,)
 
     def setup_map(self, seed: int) -> GameState:
-        """Start a solo run with only the Blue half's crystals."""
+        """Start a solo run with Blue's crystals of the duel map."""
         game_map, crystals = generate(seed, self.rules)
         return self._start_state(
             game_map,
-            solo_crystals(game_map, crystals),
+            {Side.BLUE: crystals[Side.BLUE]},
             self.rules.solo_max_turns,
         )
 
@@ -228,8 +238,8 @@ class Solo(GameMode):
 
     def winner(self, state: GameState) -> Side | None:
         """Blue if every crystal was delivered, otherwise ``None``."""
-        return Side.BLUE if state.crystals_left == 0 else None
+        return Side.BLUE if state.has_completed(Side.BLUE) else None
 
     def turns_used(self, state: GameState) -> int | None:
         """The number of turns needed, or ``None`` if not finished."""
-        return state.turn if state.crystals_left == 0 else None
+        return state.turn if state.has_completed(Side.BLUE) else None

@@ -25,7 +25,14 @@ BACKGROUND: Final = "#e4e0d8"
 FLOOR_COLOUR: Final = "#f4f1ea"
 GRID_COLOUR: Final = "#e2ddd2"
 WALL_COLOUR: Final = "#555555"
-CRYSTAL_COLOUR: Final = "#2bb3a3"
+CRYSTAL_COLOURS: Final[Mapping[Side, str]] = MappingProxyType(
+    {Side.BLUE: "#5fa2ff", Side.RED: "#ff7b7b"}
+)
+CRYSTAL_OUTLINES: Final[Mapping[Side, str]] = MappingProxyType(
+    {Side.BLUE: "#1f56b8", Side.RED: "#b02c2c"}
+)
+GOLDEN_COLOUR: Final = "#f2c230"
+GOLDEN_OUTLINE: Final = "#9a7300"
 DISABLED_COLOUR: Final = "#f2b134"
 MINIMUM_CELL_SIZE: Final = 8
 
@@ -46,7 +53,8 @@ class MapCanvas(tk.Canvas):
     """A canvas that shows one game state and redraws when resized.
 
     Every item has one tag naming what it shows: ``floor``, ``wall``,
-    ``base``, ``crystal``, ``trap``, ``bot``, ``shot`` or ``placeholder``.
+    ``base``, ``crystal``, ``golden``, ``trap``, ``bot``, ``shot`` or
+    ``placeholder``.
     """
 
     def __init__(self, master: tk.Misc, rules: Rules, size: int = 560) -> None:
@@ -96,6 +104,7 @@ class MapCanvas(tk.Canvas):
         self._draw_floor(state)
         self._draw_walls(state)
         self._draw_crystals(state)
+        self._draw_golden(state)
         self._draw_traps(state)
         self._draw_shots(state)
         for player in state.players.values():
@@ -152,31 +161,64 @@ class MapCanvas(tk.Canvas):
             )
 
     def _draw_crystals(self, state: GameState) -> None:
-        """A diamond per crystal cell, with the count if there are several."""
-        for cell, count in state.crystals.items():
-            left, top, right, bottom = self._inner_box(cell, 0.25)
-            middle_x, middle_y = (left + right) / 2, (top + bottom) / 2
-            corners = (
-                (middle_x, top),
-                (right, middle_y),
-                (middle_x, bottom),
-                (left, middle_y),
-            )
-            self.create_polygon(
-                [coordinate for corner in corners for coordinate in corner],
-                fill=CRYSTAL_COLOUR,
-                outline="",
-                tags="crystal",
-            )
-            if count > 1:
-                self.create_text(
-                    middle_x,
-                    middle_y,
-                    text=str(count),
-                    fill="white",
-                    font=("TkDefaultFont", max(7, self.cell_size // 3)),
-                    tags="crystal",
+        """A diamond in the owner's colour per crystal cell, with a count.
+
+        When both colours lie on one cell, two smaller diamonds are drawn
+        side by side.
+        """
+        owners: dict[Position, list[Side]] = {}
+        for side, crystals in state.crystals.items():
+            for cell in crystals:
+                owners.setdefault(cell, []).append(side)
+        for cell, sides in owners.items():
+            shared = len(sides) > 1
+            for index, side in enumerate(sides):
+                box = self._inner_box(cell, 0.3 if shared else 0.22)
+                shift = (index - 0.5) * self.cell_size * 0.28 if shared else 0
+                left, top, right, bottom = box
+                self._diamond(
+                    (left + shift, top, right + shift, bottom),
+                    CRYSTAL_COLOURS[side],
+                    CRYSTAL_OUTLINES[side],
+                    "crystal",
                 )
+                count = state.crystals[side][cell]
+                if count > 1:
+                    self.create_text(
+                        (left + right) / 2 + shift,
+                        (top + bottom) / 2,
+                        text=str(count),
+                        fill="white",
+                        font=("TkDefaultFont", max(7, self.cell_size // 3)),
+                        tags="crystal",
+                    )
+
+    def _draw_golden(self, state: GameState) -> None:
+        """The golden crystal, larger than the others, if it is on the map."""
+        if state.golden is not None:
+            self._diamond(
+                self._inner_box(state.golden, 0.08),
+                GOLDEN_COLOUR,
+                GOLDEN_OUTLINE,
+                "golden",
+            )
+
+    def _diamond(self, box: Box, fill: str, outline: str, tag: str) -> None:
+        """A diamond filling ``box``."""
+        left, top, right, bottom = box
+        middle_x, middle_y = (left + right) / 2, (top + bottom) / 2
+        corners = (
+            (middle_x, top),
+            (right, middle_y),
+            (middle_x, bottom),
+            (left, middle_y),
+        )
+        self.create_polygon(
+            [coordinate for corner in corners for coordinate in corner],
+            fill=fill,
+            outline=outline,
+            tags=tag,
+        )
 
     def _draw_traps(self, state: GameState) -> None:
         """An X in the owner's colour for every active trap."""

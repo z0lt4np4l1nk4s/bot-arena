@@ -5,7 +5,12 @@ from dataclasses import replace
 
 from arena.engine.modes import Duel
 from arena.gui.formatting import shot_lines
-from arena.gui.map_canvas import SIDE_COLOURS, MapCanvas
+from arena.gui.map_canvas import (
+    CRYSTAL_COLOURS,
+    GOLDEN_COLOUR,
+    SIDE_COLOURS,
+    MapCanvas,
+)
 from arena.model.geometry import Position
 from arena.model.side import Side
 from arena.model.state import GameState, Trap
@@ -71,15 +76,33 @@ class MapCanvasTest(unittest.TestCase):
         self.assertNotEqual(self.canvas.find_withtag("shot"), ())
 
     def test_crystal_count_shown_when_several(self) -> None:
-        cell = next(iter(START.crystals))
-        state = replace(START, crystals={cell: 3})
+        cell = next(iter(START.crystals[Side.BLUE]))
+        state = replace(START, crystals={Side.BLUE: {cell: 3}, Side.RED: {}})
         self.canvas.draw(state)
         self.assertEqual(self.texts("crystal"), ["3"])
 
     def test_single_crystal_has_no_count(self) -> None:
-        cell = next(iter(START.crystals))
-        self.canvas.draw(replace(START, crystals={cell: 1}))
+        cell = next(iter(START.crystals[Side.BLUE]))
+        self.canvas.draw(
+            replace(START, crystals={Side.BLUE: {cell: 1}, Side.RED: {}})
+        )
         self.assertEqual(self.texts("crystal"), [])
+
+    def test_crystals_have_their_owners_colour(self) -> None:
+        self.canvas.draw(START)
+        self.assertEqual(self.fills("crystal"), set(CRYSTAL_COLOURS.values()))
+
+    def test_both_colours_on_one_cell_are_both_drawn(self) -> None:
+        cell = Position(5, 5)
+        both = {Side.BLUE: {cell: 1}, Side.RED: {cell: 1}}
+        self.canvas.draw(replace(START, crystals=both))
+        self.assertEqual(len(self.canvas.find_withtag("crystal")), 2)
+
+    def test_golden_crystal_is_drawn(self) -> None:
+        self.canvas.draw(START)
+        self.assertEqual(self.canvas.find_withtag("golden"), ())
+        self.canvas.draw(replace(START, golden=Position(9, 10)))
+        self.assertEqual(self.fills("golden"), {GOLDEN_COLOUR})
 
     def test_none_shows_placeholder(self) -> None:
         self.canvas.draw(None)

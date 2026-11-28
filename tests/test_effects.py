@@ -63,6 +63,16 @@ class TurnEffectsTest(unittest.TestCase):
             ],
         )
 
+    def test_golden_appearing_is_an_effect(self) -> None:
+        appeared = replace(after(), golden=Position(5, 5))
+        self.assertEqual(
+            turn_effects(BEFORE, appeared),
+            [Effect(EffectKind.GOLDEN_APPEARED, None, (Position(5, 5),))],
+        )
+        # Dropped by a hit bot it is not a new golden crystal.
+        dropped = replace(BEFORE, golden=Position(4, 4))
+        self.assertEqual(turn_effects(dropped, appeared), [])
+
     def test_quiet_turn_has_no_effects(self) -> None:
         refused = Event(
             EventKind.ACTION_REFUSED, Side.BLUE, Position(1, 0), reason="x"

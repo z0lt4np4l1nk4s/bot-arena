@@ -9,6 +9,7 @@ from collections import deque
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
 
+from arena.map_generator.generator import golden_cell
 from arena.model.actions import Action, ActionKind
 from arena.model.geometry import Direction, Position, manhattan
 from arena.model.side import Side
@@ -44,6 +45,7 @@ def resolve_turn(
     _trigger_traps(turn)
     _shoot(turn, chosen)
     _collect_crystals(turn)
+    _place_golden_if_both_finished(turn)
     _tick_traps(turn)
     return turn.finish(state)
 
@@ -56,7 +58,8 @@ class _Turn:
     number: int
     map: GameMap
     players: dict[Side, PlayerState]
-    crystals: dict[Position, int]
+    crystals: dict[Side, dict[Position, int]]
+    golden: Position | None
     traps: list[Trap]
     spent_traps: list[Trap]
     disabled: set[Side] = field(default_factory=set)
@@ -73,7 +76,8 @@ class _Turn:
             number=state.turn + 1,
             map=state.map,
             players=dict(state.players),
-            crystals=dict(state.crystals),
+            crystals={side: dict(c) for side, c in state.crystals.items()},
+            golden=state.golden,
             traps=list(state.traps),
             spent_traps=list(state.spent_traps),
         )
@@ -100,6 +104,7 @@ class _Turn:
             turn=previous.turn + 1,
             players=self.players,
             crystals=self.crystals,
+            golden=self.golden,
             traps=tuple(self.traps),
             spent_traps=tuple(self.spent_traps),
             events=tuple(self.events),
@@ -293,11 +298,23 @@ def _shoot(turn: _Turn, chosen: Mapping[Side, Action]) -> None:
 
 
 def _hit(turn: _Turn, side: Side) -> None:
-    """Stun a hit bot and drop the crystals it carries on its cell."""
+    """Stun a hit bot and drop what it carries around its cell."""
     player = turn.players[side]
     turn.events.append(Event(EventKind.HIT, side, player.position))
+    cells = _nearest_free_cells(turn, player.position, side)
+    if player.carrying_golden:
+        turn.golden = next(cells, player.position)
+        turn.events.append(
+            Event(
+                EventKind.CRYSTALS_DROPPED,
+                side,
+                player.position,
+                amount=1,
+                reason="golden",
+            )
+        )
     if player.carrying > 0:
-        _scatter(turn, side, player.carrying)
+        _scatter(turn, side, player.carrying, cells)
         turn.events.append(
             Event(
                 EventKind.CRYSTALS_DROPPED,
@@ -309,22 +326,26 @@ def _hit(turn: _Turn, side: Side) -> None:
     turn.players[side] = replace(
         player,
         carrying=0,
+        carrying_golden=False,
         stunned_turns=max(player.stunned_turns, turn.rules.stun_turns),
     )
 
 
-def _scatter(turn: _Turn, side: Side, amount: int) -> None:
-    """Drop ``amount`` crystals one per cell on the nearest free cells.
+def _scatter(
+    turn: _Turn, side: Side, amount: int, cells: Iterator[Position]
+) -> None:
+    """Drop ``amount`` of ``side``'s crystals, one on each of ``cells``.
 
-    The cells are found by walking outwards from the hit bot, so crystals
+    The cells come from walking outwards from the hit bot, so crystals
     never land behind a wall, outside the map or under the other bot. If
-    there is no room at all, they stay on the hit bot's own cell.
+    there is no room at all, they stay on the hit bot's own cell. The
+    crystals keep their colour: only their owner can pick them up.
     """
     start = turn.players[side].position
-    cells = _nearest_free_cells(turn, start, side)
+    own = turn.crystals.setdefault(side, {})
     for _ in range(amount):
         cell = next(cells, start)
-        _set_crystals(turn, cell, turn.crystals.get(cell, 0) + 1)
+        own[cell] = own.get(cell, 0) + 1
 
 
 def _nearest_free_cells(
@@ -396,42 +417,77 @@ def _collect_crystals(turn: _Turn) -> None:
 
 
 def _pick_up(turn: _Turn, player: PlayerState) -> PlayerState:
-    """Take as many crystals from the bot's cell as it can carry."""
-    on_ground = turn.crystals.get(player.position, 0)
+    """Take the bot's own crystals (up to its capacity) and the golden one.
+
+    The golden crystal does not count towards the carry limit.
+    """
+    own = turn.crystals.get(player.side, {})
+    on_ground = own.get(player.position, 0)
     taken = min(on_ground, turn.rules.carry_capacity - player.carrying)
-    if taken <= 0:
-        return player
-    _set_crystals(turn, player.position, on_ground - taken)
-    return replace(player, carrying=player.carrying + taken)
+    if taken > 0:
+        if on_ground > taken:
+            own[player.position] = on_ground - taken
+        else:
+            del own[player.position]
+        player = replace(player, carrying=player.carrying + taken)
+    if turn.golden == player.position:
+        turn.golden = None
+        player = replace(player, carrying_golden=True)
+    return player
 
 
 def _deliver(turn: _Turn, player: PlayerState) -> PlayerState:
-    """Hand in everything the bot carries if it stands on its own base."""
-    at_base = player.position == turn.map.base_of(player.side)
-    if not at_base or player.carrying == 0:
+    """Hand in what the bot carries if it stands on its own base."""
+    if player.position != turn.map.base_of(player.side):
         return player
-    turn.events.append(
-        Event(
-            EventKind.DELIVERED,
-            player.side,
-            player.position,
-            amount=player.carrying,
+    if player.carrying > 0:
+        turn.events.append(
+            Event(
+                EventKind.DELIVERED,
+                player.side,
+                player.position,
+                amount=player.carrying,
+            )
         )
-    )
-    return replace(
-        player,
-        carrying=0,
-        delivered=player.delivered + player.carrying,
-        last_delivery_turn=turn.number,
-    )
+        player = replace(
+            player,
+            carrying=0,
+            delivered=player.delivered + player.carrying,
+            last_delivery_turn=turn.number,
+        )
+    if player.carrying_golden:
+        turn.events.append(
+            Event(
+                EventKind.DELIVERED,
+                player.side,
+                player.position,
+                amount=1,
+                reason="golden",
+            )
+        )
+        player = replace(player, carrying_golden=False, delivered_golden=True)
+    return player
 
 
-def _set_crystals(turn: _Turn, cell: Position, count: int) -> None:
-    """Store a crystal count, dropping cells that become empty."""
-    if count > 0:
-        turn.crystals[cell] = count
-    else:
-        turn.crystals.pop(cell, None)
+def _place_golden_if_both_finished(turn: _Turn) -> None:
+    """Put the golden crystal on the map when both bots finished together.
+
+    That is the only way every bot can have delivered all its crystals
+    while the match goes on; the golden crystal then decides it.
+    """
+    players = turn.players.values()
+    if len(turn.players) < 2 or turn.golden is not None:
+        return
+    if any(p.carrying_golden or p.delivered_golden for p in players):
+        return
+    finished = all(
+        player.carrying == 0 and not turn.crystals.get(side)
+        for side, player in turn.players.items()
+    )
+    if finished:
+        turn.golden = golden_cell(
+            turn.map, [player.position for player in players]
+        )
 
 
 def _tick_traps(turn: _Turn) -> None:
