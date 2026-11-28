@@ -39,7 +39,7 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(state.player(Side.BLUE).position, Position(0, 0))
         self.assertEqual(state.player(Side.RED).position, Position(19, 19))
         self.assertEqual(state.player(Side.RED).free_traps, 3)
-        self.assertEqual((state.turn, state.max_turns), (0, 200))
+        self.assertEqual((state.turn, state.max_turns), (0, 500))
         self.assertEqual(state.crystals_left(Side.BLUE), 8)
         self.assertEqual(state.crystals_left(Side.RED), 8)
         self.assertIsNone(state.golden)
@@ -76,7 +76,7 @@ class BotViewTest(unittest.TestCase):
         duel = Duel()
         state = duel.setup_map(1)
         view = duel.state_for_bot(state, Side.RED)
-        self.assertEqual((view.turn, view.max_turns), (0, 200))
+        self.assertEqual((view.turn, view.max_turns), (0, 500))
         self.assertEqual(view.map, state.map)
         self.assertEqual(view.me, state.player(Side.RED))
 
@@ -199,7 +199,7 @@ class ResultTest(unittest.TestCase):
             duel.setup_map(1),
             crystals={Side.BLUE: {}, Side.RED: {}},
             golden=Position(9, 10),
-            turn=200,
+            turn=500,
         )
         for side in Side:
             state = with_player(
@@ -208,11 +208,11 @@ class ResultTest(unittest.TestCase):
         self.assertTrue(duel.is_over(state))
         self.assertIsNone(duel.winner(state))
 
-    def test_duel_ends_at_turn_200(self) -> None:
+    def test_duel_ends_at_turn_500(self) -> None:
         duel = Duel()
         state = duel.setup_map(1)
-        self.assertFalse(duel.is_over(replace(state, turn=199)))
-        self.assertTrue(duel.is_over(replace(state, turn=200)))
+        self.assertFalse(duel.is_over(replace(state, turn=499)))
+        self.assertTrue(duel.is_over(replace(state, turn=500)))
 
     def test_solo_turns_used_when_all_delivered(self) -> None:
         solo = Solo()

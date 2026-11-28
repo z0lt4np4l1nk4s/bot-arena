@@ -28,7 +28,7 @@ class RulesTest(unittest.TestCase):
                 rules.turn_time_limit_ms,
                 rules.bot_kill_timeout_ms,
             ),
-            (20, 15, 8, 3, 5, 5, 2, 3, 25, 8, 2, 3, 200, 300, 100, 2000),
+            (20, 15, 8, 3, 5, 5, 2, 3, 25, 8, 2, 3, 500, 300, 100, 2000),
         )
 
     def test_default_rules_instance_uses_defaults(self) -> None:

@@ -107,7 +107,7 @@ class Rules:
     trap_cooldown = Bounded(default=8, minimum=0, maximum=100)
     trap_min_distance = Bounded(default=2, minimum=0, maximum=20)
     trap_stuck_turns = Bounded(default=3, minimum=0, maximum=20)
-    duel_max_turns = Bounded(default=200, minimum=1, maximum=10_000)
+    duel_max_turns = Bounded(default=500, minimum=1, maximum=10_000)
     solo_max_turns = Bounded(default=300, minimum=1, maximum=10_000)
     turn_time_limit_ms = Bounded(default=100, minimum=10, maximum=10_000)
     bot_kill_timeout_ms = Bounded(default=2000, minimum=100, maximum=60_000)

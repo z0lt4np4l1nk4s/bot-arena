@@ -115,7 +115,7 @@ Every action can carry an optional **message** (a string, e.g. `"going for cryst
 ### 4.6 End of match
 - **Duel:** the **first bot to deliver all 8 of its crystals wins** at once.
 - **Golden crystal:** if both bots deliver their last crystal **in the same turn**, a **golden crystal** appears at the end of that turn on a free cell (not a wall, a base or a bot) at the **same walking distance from both bases**; of those, the one nearest the centre of the map, then the top-most, then the left-most. **Either bot may pick it up** (it does not count towards the carrying limit), a hit drops it on the nearest free cell, and **whoever delivers it to its own base wins**.
-- **Turn limit:** a duel ends after **200 turns** at the latest. If nobody has won by then, the bot with more delivered crystals wins; if they are equal, the bot that delivered its **last crystal in an earlier turn** wins; if that is equal too (the same turn, or nothing delivered), it is a draw.
+- **Turn limit:** a duel ends after **500 turns** at the latest. If nobody has won by then, the bot with more delivered crystals wins; if they are equal, the bot that delivered its **last crystal in an earlier turn** wins; if that is equal too (the same turn, or nothing delivered), it is a draw.
 - **Solo:** one bot on the same kind of map (Blue base), **with no opponent, shooting or traps**. The map has only **Blue's 8 crystals**, placed as in a duel (half on each half of the map). The goal is to deliver all 8 in as few turns as possible, at most **300**. The result is the number of turns, or "did not finish" together with the number of delivered crystals. For every seed the **best result (record)** is kept, along with which bot set it.
 
 ### 4.7 A bot that is late or crashes
@@ -126,7 +126,7 @@ Every action can carry an optional **message** (a string, e.g. `"going for cryst
 
 **Minor rules:** if a bot is stunned and trapped at the same time, the longer of the two durations applies (they do not add up). The shooting cooldown and trap durations keep counting down while the bot is stunned or trapped.
 
-All numbers (20×20, 15%, 8 crystals per bot, carrying capacity 3, range 5, cooldown 5, stun 2, traps 3 / duration 25 / cooldown 8 / minimum distance 2 / stuck 3, 200, 300, 100 ms) are kept in **one place** as the rules configuration (see 7.6), so they are easy to change.
+All numbers (20×20, 15%, 8 crystals per bot, carrying capacity 3, range 5, cooldown 5, stun 2, traps 3 / duration 25 / cooldown 8 / minimum distance 2 / stuck 3, 500, 300, 100 ms) are kept in **one place** as the rules configuration (see 7.6), so they are easy to change.
 
 ---
 
@@ -142,7 +142,7 @@ The main window is a `ttk.Notebook` with tabs. The **Match Viewer** tab opens wh
 
 ### 5.2 Match Viewer
 - **Left:** a Canvas with the map. Walls, bases, crystals in their owner's colour (a count if there are several on a cell; two smaller ones side by side when both colours share a cell), the golden crystal (larger, gold), both bots (colour and number of carried crystals, a marker when stunned or trapped) and the bullet line in a turn where a shot was fired. Traps are shown **for both bots, marked with their owner**, because this is the analyst's view, not the bot's.
-- **Below the map:** icon buttons first, previous, play/pause, next, last (vector icons drawn in code, so no image files or symbol fonts are needed), a slider to jump to a turn, a slider for playback speed, a label "Turn 47 / 200".
+- **Below the map:** icon buttons first, previous, play/pause, next, last (vector icons drawn in code, so no image files or symbol fonts are needed), a slider to jump to a turn, a slider for playback speed, a label "Turn 47 / 500".
 - **Animations and sound:** when the viewer moves one turn forward (playing, live or the next button), shots (a bullet flying), placed traps (a ring shrinking onto the cell), hits (a flash), triggered traps (a snap) and deliveries (the base pulsing) are animated and get a short sound. The sounds are synthesised in code; a button mutes them, and without a way to play sound the viewer is simply silent. Jumping or rewinding shows the new turn at once.
 - **Right:** the turn log. For every turn, each bot's action, its message, thinking time (ms) and errors or timeouts. Clicking a row jumps to that turn.
 - **Top:** the score as progress (`Blue 3/8 : 5/8 Red`, with "golden crystal" while it is in play) and the bot state (carrying, `+ golden`, shooting cooldown, remaining traps).
