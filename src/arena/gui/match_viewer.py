@@ -1,9 +1,10 @@
-"""The Match Viewer tab: watch a match live or step through a replay.
+"""The Match Viewer page: watch a match live or step through a replay.
 
-The map is on the left with the playback controls below it, the turn log
-is on the right and the score and both bots' state are on top. Which
-turn is shown is decided by a :class:`~arena.gui.playback.Playback`;
-this widget only draws it.
+The scoreboard runs across the top, the map is in the middle with the
+playback bar below it, and the turn log is a panel on the right that
+opens on wide windows or with the Log button. Which turn is shown is
+decided by a :class:`~arena.gui.playback.Playback`; this widget only
+draws it.
 """
 
 import tkinter as tk
@@ -13,7 +14,7 @@ from typing import Final
 
 from arena.gui.animations import EffectAnimator, animation_duration_ms
 from arena.gui.effects import turn_effects
-from arena.gui.formatting import log_rows, player_status, score_text
+from arena.gui.formatting import log_message, log_rows, match_info
 from arena.gui.icons import IconButton, IconName
 from arena.gui.map_canvas import MapCanvas
 from arena.gui.playback import (
@@ -23,14 +24,11 @@ from arena.gui.playback import (
     make_jump_to,
     tick_delay_ms,
 )
+from arena.gui.scoreboard import Scoreboard
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
-from arena.gui.theme import (
-    MIDNIGHT,
-    SCORE_FONT,
-    SIDE_LIGHT_COLOURS,
-)
+from arena.gui.theme import MIDNIGHT, SIDE_LIGHT_COLOURS
 from arena.model.side import Side
-from arena.model.state import GameState
+from arena.model.state import GameState, ModeKind
 from arena.rules import Rules
 from arena.storage.records import MatchSummary, RecordedMatch, TurnRecord
 
@@ -38,10 +36,12 @@ LOG_COLUMNS: Final = (
     ("turn", "Turn", 50),
     ("bot", "Bot", 50),
     ("action", "Action", 110),
-    ("message", "Message", 150),
-    ("thinking", "Thinking (ms)", 105),
-    ("problem", "Problem", 150),
+    ("message", "Message", 200),
+    ("thinking", "ms", 50),
 )
+# The log panel opens by itself when the viewer is at least this wide.
+LOG_WIDTH_THRESHOLD: Final = 1400
+NO_MATCH: Final = "No match selected"
 PROBLEM_COLOUR: Final = MIDNIGHT.error
 CURRENT_BACKGROUND: Final = MIDNIGHT.accent_background
 
@@ -79,11 +79,21 @@ class MatchViewer(ttk.Frame):
         self._timer: str | None = None
         self._refresh_pending: str | None = None
         self._shown_turn: int | None = None
-        self._build_header()
-        self._build_map_and_controls()
+        self._names: dict[Side, str] = {}
+        self._mode = ModeKind.DUEL
+        self._seed = 0
+        self._log_open = False
+        self._log_chosen = False
+        self.scoreboard = Scoreboard(self, rules)
+        self.scoreboard.grid(
+            row=0, column=0, columnspan=2, sticky="ew", pady=(0, 10)
+        )
+        self._build_map()
         self._build_log()
-        self.columnconfigure(1, weight=1)
+        self._build_controls()
+        self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
+        self.bind("<Configure>", self._on_resize)
         self.clear()
         self._schedule_tick()
 
@@ -140,10 +150,7 @@ class MatchViewer(ttk.Frame):
         self._reset(None, None)
         self.playback = None
         self.map_canvas.draw(None)
-        self.title_label.configure(text="No match selected")
-        self.score_label.configure(text="")
-        for label in self.status_labels.values():
-            label.configure(text="")
+        self.scoreboard.show(None, {}, NO_MATCH)
         self.turn_label.configure(text="Turn 0 / 0")
         self._set_controls_enabled(False)
 
@@ -168,31 +175,46 @@ class MatchViewer(ttk.Frame):
             return None
         return self._initial if turn == 0 else self._records[turn - 1].state
 
-    def _build_header(self) -> None:
-        """The match title, the score and one status line per bot."""
-        header = ttk.Frame(self)
-        header.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
-        self.title_label = ttk.Label(header, font=("TkDefaultFont", 11))
-        self.title_label.pack(side="left")
-        self.score_label = ttk.Label(header, font=SCORE_FONT)
-        self.score_label.pack(side="left", padx=24)
-        self.status_labels: dict[Side, ttk.Label] = {}
-        for side in Side:
-            label = ttk.Label(header, foreground=SIDE_LIGHT_COLOURS[side])
-            label.pack(side="left", padx=8)
-            self.status_labels[side] = label
+    @property
+    def log_open(self) -> bool:
+        """Whether the log panel is shown."""
+        return self._log_open
 
-    def _build_map_and_controls(self) -> None:
-        """The map with the playback buttons and sliders under it."""
-        left = ttk.Frame(self)
-        left.grid(row=1, column=0, sticky="nsew")
-        left.rowconfigure(0, weight=1)
-        left.columnconfigure(0, weight=1)
-        self.map_canvas = MapCanvas(left, self.rules)
-        self.map_canvas.grid(row=0, column=0, sticky="nsew")
+    def toggle_log(self) -> None:
+        """Open or close the log; from now on the width no longer decides."""
+        self._log_chosen = True
+        self._set_log_open(not self._log_open)
+
+    def follow_width(self, width: int) -> None:
+        """Open the log on wide viewers, close it on narrow ones.
+
+        Only until the user opens or closes it with the button.
+        """
+        if not self._log_chosen:
+            self._set_log_open(width >= LOG_WIDTH_THRESHOLD)
+
+    def _set_log_open(self, open_log: bool) -> None:
+        """Show or hide the log panel."""
+        self._log_open = open_log
+        if open_log:
+            self.log_panel.grid()
+        else:
+            self.log_panel.grid_remove()
+
+    def _on_resize(self, event: "tk.Event[tk.Misc]") -> None:
+        """The viewer changed size."""
+        self.follow_width(event.width)
+
+    def _build_map(self) -> None:
+        """The map in the middle; it stays square and centred."""
+        self.map_canvas = MapCanvas(self, self.rules)
+        self.map_canvas.grid(row=1, column=0, sticky="nsew")
         self.animator = EffectAnimator(self.map_canvas)
-        controls = ttk.Frame(left, padding=(0, 6))
-        controls.grid(row=1, column=0, sticky="ew")
+
+    def _build_controls(self) -> None:
+        """The playback bar: buttons, turn, sliders, sound and the log."""
+        controls = tk.Frame(self, background=MIDNIGHT.surface)
+        controls.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         self.buttons: list[IconButton] = []
         self.first_button = self._button(
             controls, IconName.FIRST, "First turn", self._on_first
@@ -209,13 +231,17 @@ class MatchViewer(ttk.Frame):
         self.last_button = self._button(
             controls, IconName.LAST, "Newest turn", self._on_last
         )
-        self.turn_label = ttk.Label(controls, width=16, anchor="center")
+        self.turn_label = ttk.Label(
+            controls, width=16, anchor="center", style="Card.TLabel"
+        )
         self.turn_label.pack(side="left", padx=8)
         self.turn_slider = ttk.Scale(
             controls, from_=0, to=1, command=self._on_turn_slider
         )
         self.turn_slider.pack(side="left", fill="x", expand=True)
-        ttk.Label(controls, text="Speed").pack(side="left", padx=(12, 4))
+        ttk.Label(controls, text="Speed", style="CardMuted.TLabel").pack(
+            side="left", padx=(12, 4)
+        )
         lowest, highest = SPEED_RANGE
         self.speed_slider = ttk.Scale(
             controls,
@@ -229,10 +255,14 @@ class MatchViewer(ttk.Frame):
         self.sound_button = self._button(
             controls, IconName.SOUND_ON, "Sound on or off", self._on_sound
         )
-        # Sound can be switched even when no match is shown.
+        self.log_button = self._button(
+            controls, IconName.LOG, "Show or hide the log", self.toggle_log
+        )
+        # Sound and the log can be switched even when no match is shown.
         self.buttons.remove(self.sound_button)
-        self.hint_label = ttk.Label(left, style="Muted.TLabel")
-        self.hint_label.grid(row=2, column=0, sticky="w")
+        self.buttons.remove(self.log_button)
+        self.hint_label = ttk.Label(controls, style="CardMuted.TLabel")
+        self.hint_label.pack(side="right", padx=8)
 
     def _button(
         self,
@@ -258,9 +288,10 @@ class MatchViewer(ttk.Frame):
         return button
 
     def _build_log(self) -> None:
-        """The turn log: one row per bot and turn."""
-        frame = ttk.Frame(self, padding=(8, 0, 0, 0))
+        """The turn log panel: one row per bot and turn."""
+        frame = ttk.Frame(self, padding=(10, 0, 0, 0))
         frame.grid(row=1, column=1, sticky="nsew")
+        self.log_panel = frame
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)
         self.log = ttk.Treeview(
@@ -285,6 +316,7 @@ class MatchViewer(ttk.Frame):
         self.log.grid(row=0, column=0, sticky="nsew")
         scrollbar.grid(row=0, column=1, sticky="ns")
         self.log.bind("<<TreeviewSelect>>", self._on_log_select)
+        frame.grid_remove()
 
     def _reset(
         self, summary: MatchSummary | None, initial: GameState | None
@@ -300,10 +332,12 @@ class MatchViewer(ttk.Frame):
         self._rows_of_turn = {}
         self.log.delete(*self.log.get_children())
         if summary is not None:
-            bots = " vs ".join(summary.bots[side] for side in summary.bots)
-            mode = summary.mode.value.capitalize()
-            self.title_label.configure(
-                text=f"{mode}: {bots} · seed {summary.seed}"
+            self._names = dict(summary.bots)
+            self._mode, self._seed = summary.mode, summary.seed
+            self.scoreboard.show(
+                initial,
+                self._names,
+                match_info(self._mode, self._seed, initial),
             )
 
     def _append(self, record: TurnRecord) -> None:
@@ -320,9 +354,8 @@ class MatchViewer(ttk.Frame):
                     row.turn,
                     row.side.name.capitalize(),
                     row.action,
-                    row.message,
+                    log_message(row),
                     row.thinking_ms,
-                    row.problem,
                 ),
                 tags=tags,
             )
@@ -377,13 +410,9 @@ class MatchViewer(ttk.Frame):
         """Draw a newly shown turn: map, effects, score and log row."""
         self.map_canvas.draw(state)
         self._play_effects(state, turn, animate)
-        self.score_label.configure(text=score_text(state))
-        for side, label in self.status_labels.items():
-            if side in state.players:
-                status = player_status(state.player(side), self.rules)
-                label.configure(text=f"{side.name.capitalize()}: {status}")
-            else:
-                label.configure(text="")
+        self.scoreboard.show(
+            state, self._names, match_info(self._mode, self._seed, state)
+        )
         self._highlight_turn(turn)
 
     def _play_effects(

@@ -123,6 +123,42 @@ def score_text(state: GameState) -> str:
     return f"{score} · golden crystal" if state.golden_round else score
 
 
+def centre_score(state: GameState) -> str:
+    """The score between the two bot cards: ``"6 : 5"``; empty in solo."""
+    if state.mode is ModeKind.SOLO:
+        return ""
+    blue = state.player(Side.BLUE).delivered
+    red = state.player(Side.RED).delivered
+    return f"{blue} : {red}"
+
+
+def delivered_text(state: GameState, side: Side) -> str:
+    """Delivered crystals out of the bot's crystals, e.g. ``"6 / 8"``."""
+    delivered = state.player(side).delivered
+    return f"{delivered} / {delivered + state.crystals_left(side)}"
+
+
+def match_info(mode: ModeKind, seed: int, state: GameState | None) -> str:
+    """The line under the score: mode, seed and the golden crystal.
+
+    >>> match_info(ModeKind.DUEL, 972464, None)
+    'Duel · seed 972464'
+    """
+    info = f"{mode.value.capitalize()} · seed {seed}"
+    if state is not None and state.golden_round:
+        info += " · golden crystal in play"
+    return info
+
+
+def log_message(row: LogRow) -> str:
+    """The message column of the log: the problem if there was one.
+
+    >>> log_message(LogRow(2, Side.RED, "wait", "", "0.0", "timed out"))
+    'timed out'
+    """
+    return row.problem or row.message
+
+
 def bot_label(source: BotSource) -> str:
     """The name of a bot in a drop-down list.
 

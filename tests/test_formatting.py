@@ -9,8 +9,12 @@ from arena.bots.source import BotSource
 from arena.gui.formatting import (
     LogRow,
     bot_label,
+    centre_score,
+    delivered_text,
     describe_action,
+    log_message,
     log_rows,
+    match_info,
     player_status,
     result_text,
     score_text,
@@ -158,6 +162,38 @@ class BotLabelTest(unittest.TestCase):
             bot_label(BotSource.from_file(Path("user_bots/my_bot.py"))),
             "my_bot",
         )
+
+
+class ScoreboardTextTest(unittest.TestCase):
+    def test_centre_score(self) -> None:
+        state = with_player(DUEL, Side.BLUE, delivered=6)
+        state = with_player(state, Side.RED, delivered=5)
+        self.assertEqual(centre_score(state), "6 : 5")
+
+    def test_centre_score_is_empty_in_solo(self) -> None:
+        self.assertEqual(centre_score(replace(DUEL, mode=ModeKind.SOLO)), "")
+
+    def test_delivered_text(self) -> None:
+        state = with_crystals(DUEL, {Position(5, 5): 2}, Side.BLUE)
+        state = with_player(state, Side.BLUE, delivered=6)
+        self.assertEqual(delivered_text(state, Side.BLUE), "6 / 8")
+
+    def test_match_info_mentions_golden(self) -> None:
+        self.assertEqual(
+            match_info(ModeKind.DUEL, 972464, DUEL), "Duel · seed 972464"
+        )
+        golden = replace(
+            DUEL, crystals={Side.BLUE: {}, Side.RED: {}}, golden=Position(5, 5)
+        )
+        self.assertEqual(
+            match_info(ModeKind.DUEL, 3, golden),
+            "Duel · seed 3 · golden crystal in play",
+        )
+
+    def test_log_message_prefers_problem(self) -> None:
+        row = LogRow(2, Side.RED, "wait", "thinking", "12.0", "boom")
+        self.assertEqual(log_message(row), "boom")
+        self.assertEqual(log_message(replace(row, problem="")), "thinking")
 
 
 class SoloRecordTextTest(unittest.TestCase):

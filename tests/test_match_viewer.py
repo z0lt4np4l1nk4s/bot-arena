@@ -6,6 +6,7 @@ from dataclasses import replace
 from arena.gui.icons import IconName
 from arena.gui.match_viewer import MatchViewer
 from arena.gui.sounds import SoundEffects
+from arena.model.side import Side
 from arena.model.state import EventKind
 from arena.rules import Rules
 from gui_support import hidden_root
@@ -160,6 +161,43 @@ class MatchViewerTest(unittest.TestCase):
         self.viewer.sound_button.invoke()
         self.assertTrue(self.viewer.sounds.enabled)
 
+    def test_log_follows_width_until_the_user_chooses(self) -> None:
+        self.viewer.follow_width(1000)
+        self.assertFalse(self.viewer.log_open)
+        self.viewer.follow_width(1600)
+        self.assertTrue(self.viewer.log_open)
+        self.assertNotEqual(self.viewer.log_panel.winfo_manager(), "")
+        self.viewer.toggle_log()
+        self.assertFalse(self.viewer.log_open)
+        self.assertEqual(self.viewer.log_panel.winfo_manager(), "")
+        self.viewer.follow_width(1600)
+        self.assertFalse(self.viewer.log_open)
+
+    def test_log_button_toggles_the_log(self) -> None:
+        self.viewer.follow_width(1600)
+        self.viewer.log_button.invoke()
+        self.assertFalse(self.viewer.log_open)
+
+    def test_problem_row_shows_problem_text(self) -> None:
+        self.viewer.show_recorded(RECORDED)
+        problems = [
+            item
+            for item in self.viewer.log.get_children()
+            if "problem" in self.viewer.log.item(item, "tags")
+        ]
+        self.assertEqual(len(problems), 2)
+        message = self.viewer.log.set(problems[0], "message")
+        self.assertNotEqual(message, "")
+
+    def test_scoreboard_shows_the_match(self) -> None:
+        self.viewer.show_recorded(RECORDED)
+        board = self.viewer.scoreboard
+        self.assertEqual(
+            board.cards[Side.BLUE].name_label.cget("text"), "Hard"
+        )
+        self.assertEqual(board.score_label.cget("text"), "0 : 0")
+        self.assertIn("seed", board.info_label.cget("text"))
+
     def test_clear_shows_empty_viewer(self) -> None:
         self.viewer.show_recorded(RECORDED)
         self.viewer.clear()
@@ -167,6 +205,10 @@ class MatchViewerTest(unittest.TestCase):
         self.assertIsNone(self.viewer.match_id)
         self.assertNotEqual(
             self.viewer.map_canvas.find_withtag("placeholder"), ()
+        )
+        self.assertEqual(
+            self.viewer.scoreboard.info_label.cget("text"),
+            "No match selected",
         )
 
 
