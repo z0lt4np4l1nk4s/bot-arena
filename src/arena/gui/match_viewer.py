@@ -42,6 +42,8 @@ LOG_COLUMNS: Final = (
 # The log panel opens by itself when the viewer is at least this wide.
 LOG_WIDTH_THRESHOLD: Final = 1400
 NO_MATCH: Final = "No match selected"
+# Characters; enough for the longest button description.
+HINT_WIDTH: Final = 24
 PROBLEM_COLOUR: Final = MIDNIGHT.error
 CURRENT_BACKGROUND: Final = MIDNIGHT.accent_background
 
@@ -261,7 +263,11 @@ class MatchViewer(ttk.Frame):
         # Sound and the log can be switched even when no match is shown.
         self.buttons.remove(self.sound_button)
         self.buttons.remove(self.log_button)
-        self.hint_label = ttk.Label(controls, style="CardMuted.TLabel")
+        # A fixed width: a hint that resized the bar would move the button
+        # away from the mouse, hide the hint again and flicker.
+        self.hint_label = ttk.Label(
+            controls, style="CardMuted.TLabel", width=HINT_WIDTH, anchor="w"
+        )
         self.hint_label.pack(side="right", padx=8)
 
     def _button(
