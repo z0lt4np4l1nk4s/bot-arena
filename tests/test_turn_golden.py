@@ -131,6 +131,16 @@ class GoldenCarriedTest(unittest.TestCase):
         after = play(after, Action.move(RIGHT))
         self.assertTrue(after.player(Side.BLUE).carrying_golden)
 
+    def test_dropped_golden_never_lands_on_a_base(self) -> None:
+        # Blue is hit one step from its base: the nearest cell is the base,
+        # which is not free for the golden crystal.
+        state = golden_state([EMPTY, "B.....", EMPTY, EMPTY, "R.....", EMPTY])
+        state = with_player(state, Side.BLUE, carrying_golden=True)
+        after = play(state, red=Action.shoot(UP))
+        self.assertFalse(after.player(Side.BLUE).carrying_golden)
+        self.assertIsNotNone(after.golden)
+        self.assertNotIn(after.golden, after.map.bases.values())
+
     def test_disabled_bot_does_not_pick_up_golden(self) -> None:
         state = golden_state(["B.....", ".G....", *[EMPTY] * 3, ".....R"])
         state = with_player(

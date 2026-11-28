@@ -303,7 +303,11 @@ def _hit(turn: _Turn, side: Side) -> None:
     turn.events.append(Event(EventKind.HIT, side, player.position))
     cells = _nearest_free_cells(turn, player.position, side)
     if player.carrying_golden:
-        turn.golden = next(cells, player.position)
+        # A base is not a free cell: the golden crystal never lands there.
+        bases = set(turn.map.bases.values())
+        turn.golden = next(
+            (cell for cell in cells if cell not in bases), player.position
+        )
         turn.events.append(
             Event(
                 EventKind.CRYSTALS_DROPPED,
