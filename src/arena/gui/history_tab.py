@@ -1,44 +1,50 @@
-"""The History tab: every saved match, and the best solo results.
+"""The History page: saved duels and solo runs, in two views.
 
-Matches can be sorted by clicking a column header, filtered by mode and
-bot, opened in the viewer with a double click and deleted.
+A Duel / Solo switch chooses the view. Matches can be sorted by clicking
+a column header, filtered by bot, opened in the viewer with a double
+click and deleted. In the Solo view the run that holds its seed's
+record is marked with a star.
 """
 
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from datetime import datetime
 from tkinter import messagebox, ttk
 from typing import Final
 
 from arena.gui.history_table import (
-    COLUMNS,
+    DUEL_COLUMNS,
+    SOLO_COLUMNS,
     bot_names,
+    duel_row,
     filter_summaries,
-    history_row,
-    solo_record_row,
+    record_match_ids,
+    solo_row,
     sort_summaries,
+    winner_tag,
 )
-from arena.gui.theme import HEADING_FONT
+from arena.gui.theme import MIDNIGHT
+from arena.gui.widgets import SegmentedSwitch
 from arena.model.state import ModeKind
+from arena.rules import DEFAULT_RULES
 from arena.storage.records import MatchSummary, RecordedMatch
 from arena.storage.repository import MatchRepository
 
-ALL_MODES: Final = "All modes"
 ALL_BOTS: Final = "All bots"
+DUEL: Final = "Duel"
+SOLO: Final = "Solo"
 HEADINGS: Final = {
-    "date": ("Date", 130),
-    "mode": ("Mode", 60),
-    "blue": ("Blue", 120),
-    "red": ("Red", 120),
-    "seed": ("Seed", 80),
+    "date": ("Date", 120),
+    "blue": ("Blue", 140),
+    "red": ("Red", 140),
+    "bot": ("Bot", 160),
     "result": ("Result", 170),
-    "turns": ("Turns", 60),
+    "turns": ("Turns", 160),
+    "seed": ("Seed", 90),
+    "record": ("", 90),
 }
-RECORD_COLUMNS: Final = (
-    ("seed", "Seed", 80),
-    ("turns", "Best turns", 90),
-    ("bot", "Bot", 140),
-    ("date", "Date", 130),
-)
+# The columns that take the extra width.
+STRETCHED: Final = frozenset({"result", "turns"})
 
 
 class HistoryTab(ttk.Frame):
@@ -51,7 +57,7 @@ class HistoryTab(ttk.Frame):
         on_open: Callable[[RecordedMatch], None],
         on_delete: Callable[[int], None],
     ) -> None:
-        """Create the tab and show the history.
+        """Create the page and show the history.
 
         Args:
             master: The parent widget.
@@ -59,37 +65,47 @@ class HistoryTab(ttk.Frame):
             on_open: Called with a loaded match to show it.
             on_delete: Called with the id of a deleted match.
         """
-        super().__init__(master, padding=8)
+        super().__init__(master, padding=24)
         self.repository = repository
         self.on_open = on_open
         self.on_delete = on_delete
         self._sort_column = "date"
         self._descending = True
         self._ids: dict[str, int] = {}
-        self._build_filters()
-        self._build_table()
-        self._build_records()
+        self._build_bar()
+        self._build_tables()
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
         self.refresh()
 
+    @property
+    def table(self) -> ttk.Treeview:
+        """The table of the shown view."""
+        if self.mode_switch.selected == SOLO:
+            return self.solo_table
+        return self.duel_table
+
     def refresh(self) -> None:
-        """Read the history again, keeping the sort order and filters."""
+        """Read the history again, keeping the view, sorting and filter."""
         summaries = self.repository.list_matches()
         self.bot_combo.configure(values=[ALL_BOTS, *bot_names(summaries)])
         if self.bot_combo.get() not in self.bot_combo.cget("values"):
             self.bot_combo.set(ALL_BOTS)
+        solo = self.mode_switch.selected == SOLO
+        columns = SOLO_COLUMNS if solo else DUEL_COLUMNS
+        if self._sort_column not in columns or self._sort_column == "record":
+            self._sort_column, self._descending = "date", True
+        mode = ModeKind.SOLO if solo else ModeKind.DUEL
         shown = sort_summaries(
-            filter_summaries(summaries, self._mode(), self._bot()),
+            filter_summaries(summaries, mode, self._bot()),
             self._sort_column,
             self._descending,
         )
-        self._fill_table(shown)
-        self.records_table.delete(*self.records_table.get_children())
-        for record in self.repository.solo_records():
-            self.records_table.insert(
-                "", "end", values=solo_record_row(record)
-            )
+        if solo:
+            records = self.repository.solo_records()
+            self._fill_solo(shown, record_match_ids(summaries, records))
+        else:
+            self._fill_duels(shown)
 
     def sort_by(self, column: str) -> None:
         """Sort by ``column``; sorting by it again reverses the order."""
@@ -120,74 +136,79 @@ class HistoryTab(ttk.Frame):
         self.on_delete(match_id)
         self.refresh()
 
-    def _build_filters(self) -> None:
-        """The mode and bot filters and the buttons above the table."""
+    def _build_bar(self) -> None:
+        """The Duel / Solo switch, the bot filter and the buttons."""
         bar = ttk.Frame(self)
-        bar.grid(row=0, column=0, sticky="ew", pady=(0, 8))
-        ttk.Label(bar, text="Show").pack(side="left", padx=(0, 6))
-        self.mode_combo = ttk.Combobox(
-            bar,
-            state="readonly",
-            width=12,
-            values=[
-                ALL_MODES,
-                *(mode.value.capitalize() for mode in ModeKind),
-            ],
-        )
-        self.mode_combo.set(ALL_MODES)
-        self.mode_combo.pack(side="left")
-        self.bot_combo = ttk.Combobox(bar, state="readonly", width=20)
-        self.bot_combo.set(ALL_BOTS)
-        self.bot_combo.pack(side="left", padx=6)
-        for combo in (self.mode_combo, self.bot_combo):
-            combo.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
+        bar.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        self.mode_switch = SegmentedSwitch(bar, [DUEL, SOLO], self._on_mode)
+        self.mode_switch.pack(side="left")
         self.delete_button = ttk.Button(
-            bar, text="Delete match", command=self.delete_selected
+            bar,
+            text="Delete",
+            style="Ghost.TButton",
+            command=self.delete_selected,
         )
         self.delete_button.pack(side="right")
-        ttk.Button(bar, text="Open", command=self.open_selected).pack(
-            side="right", padx=6
+        self.open_button = ttk.Button(
+            bar, text="Open", style="Ghost.TButton", command=self.open_selected
+        )
+        self.open_button.pack(side="right", padx=8)
+        self.bot_combo = ttk.Combobox(bar, state="readonly", width=22)
+        self.bot_combo.set(ALL_BOTS)
+        self.bot_combo.pack(side="right", padx=8)
+        self.bot_combo.bind(
+            "<<ComboboxSelected>>", lambda _event: self.refresh()
         )
 
-    def _build_table(self) -> None:
-        """The table of matches with sortable headers."""
+    def _build_tables(self) -> None:
+        """One table per view, in the same place; one is shown at a time."""
+        self._duel_frame, self.duel_table = self._table(DUEL_COLUMNS)
+        for tag, colour in (
+            ("blue", MIDNIGHT.blue_light),
+            ("red", MIDNIGHT.red_light),
+            ("draw", MIDNIGHT.muted),
+        ):
+            self.duel_table.tag_configure(tag, foreground=colour)
+        self._solo_frame, self.solo_table = self._table(SOLO_COLUMNS)
+        self._solo_frame.grid_remove()
+
+    def _table(self, columns: Sequence[str]) -> tuple[ttk.Frame, ttk.Treeview]:
+        """A sortable table with a scrollbar, gridded under the bar."""
         frame = ttk.Frame(self)
         frame.grid(row=1, column=0, sticky="nsew")
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)
-        self.table = ttk.Treeview(
-            frame, columns=COLUMNS, show="headings", selectmode="browse"
+        table = ttk.Treeview(
+            frame, columns=list(columns), show="headings", selectmode="browse"
         )
-        for column in COLUMNS:
+        for column in columns:
             heading, width = HEADINGS[column]
-            self.table.heading(
-                column, text=heading, command=self._make_sorter(column)
-            )
-            self.table.column(column, width=width, stretch=column == "result")
+            if column == "record":
+                table.heading(column, text=heading)
+            else:
+                table.heading(
+                    column, text=heading, command=self._make_sorter(column)
+                )
+            table.column(column, width=width, stretch=column in STRETCHED)
         scrollbar = ttk.Scrollbar(
-            frame, orient="vertical", command=self.table.yview
+            frame, orient="vertical", command=table.yview
         )
-        self.table.configure(yscrollcommand=scrollbar.set)
-        self.table.grid(row=0, column=0, sticky="nsew")
+        table.configure(yscrollcommand=scrollbar.set)
+        table.grid(row=0, column=0, sticky="nsew")
         scrollbar.grid(row=0, column=1, sticky="ns")
-        self.table.bind("<Double-1>", lambda _event: self.open_selected())
-        self.table.bind("<Return>", lambda _event: self.open_selected())
+        table.bind("<Double-1>", lambda _event: self.open_selected())
+        table.bind("<Return>", lambda _event: self.open_selected())
+        return frame, table
 
-    def _build_records(self) -> None:
-        """The table of solo records under the matches."""
-        ttk.Label(self, text="Solo records", font=HEADING_FONT).grid(
-            row=2, column=0, sticky="w", pady=(12, 4)
-        )
-        self.records_table = ttk.Treeview(
-            self,
-            columns=[name for name, _, _ in RECORD_COLUMNS],
-            show="headings",
-            height=5,
-        )
-        for name, heading, width in RECORD_COLUMNS:
-            self.records_table.heading(name, text=heading)
-            self.records_table.column(name, width=width, stretch=False)
-        self.records_table.grid(row=3, column=0, sticky="ew")
+    def _on_mode(self, option: str) -> None:
+        """Show the other view."""
+        if option == SOLO:
+            self._duel_frame.grid_remove()
+            self._solo_frame.grid()
+        else:
+            self._solo_frame.grid_remove()
+            self._duel_frame.grid()
+        self.refresh()
 
     def _make_sorter(self, column: str) -> Callable[[], None]:
         """A header callback that sorts by ``column`` (a closure)."""
@@ -197,25 +218,49 @@ class HistoryTab(ttk.Frame):
 
         return sort
 
-    def _fill_table(self, summaries: list[MatchSummary]) -> None:
-        """Show ``summaries`` as the table's rows."""
-        self.table.delete(*self.table.get_children())
-        self._ids = {}
+    def _fill_duels(self, summaries: list[MatchSummary]) -> None:
+        """Show ``summaries`` in the duel table, coloured by the winner."""
+        now = datetime.now()
+        self._clear(self.duel_table)
         for summary in summaries:
-            item = self.table.insert("", "end", values=history_row(summary))
-            if summary.match_id is not None:
-                self._ids[item] = summary.match_id
+            item = self.duel_table.insert(
+                "",
+                "end",
+                values=duel_row(summary, now),
+                tags=[winner_tag(summary)],
+            )
+            self._remember(item, summary)
+
+    def _fill_solo(
+        self, summaries: list[MatchSummary], holders: set[int]
+    ) -> None:
+        """Show ``summaries`` in the solo table, marking record holders."""
+        now = datetime.now()
+        # The page has no rules of its own; saved runs use the defaults.
+        crystals = DEFAULT_RULES.crystals_per_bot
+        self._clear(self.solo_table)
+        for summary in summaries:
+            is_record = summary.match_id in holders
+            item = self.solo_table.insert(
+                "", "end", values=solo_row(summary, is_record, crystals, now)
+            )
+            self._remember(item, summary)
+
+    def _clear(self, table: ttk.Treeview) -> None:
+        """Empty ``table`` and forget its rows' matches."""
+        table.delete(*table.get_children())
+        self._ids = {}
+
+    def _remember(self, item: str, summary: MatchSummary) -> None:
+        """Remember which match a row shows."""
+        if summary.match_id is not None:
+            self._ids[item] = summary.match_id
 
     def _selected_id(self) -> int | None:
         """The id of the selected match, if any."""
         for item in self.table.selection():
             return self._ids.get(item)
         return None
-
-    def _mode(self) -> ModeKind | None:
-        """The mode filter; ``None`` for all modes."""
-        chosen = self.mode_combo.get()
-        return None if chosen == ALL_MODES else ModeKind(chosen.lower())
 
     def _bot(self) -> str | None:
         """The bot filter; ``None`` for all bots."""

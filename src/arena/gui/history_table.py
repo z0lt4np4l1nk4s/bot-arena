@@ -1,6 +1,7 @@
-"""Rows, sorting and filters of the history table, without any widgets."""
+"""Rows, sorting and filters of the history tables, without any widgets."""
 
 from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime
 from types import MappingProxyType
 from typing import Final
 
@@ -9,8 +10,9 @@ from arena.model.side import Side
 from arena.model.state import ModeKind
 from arena.storage.records import MatchSummary, SoloRecord
 
-COLUMNS: Final = ("date", "mode", "blue", "red", "seed", "result", "turns")
-DATE_FORMAT: Final = "%Y-%m-%d %H:%M"
+DUEL_COLUMNS: Final = ("date", "blue", "red", "result", "turns", "seed")
+SOLO_COLUMNS: Final = ("date", "bot", "turns", "seed", "record")
+RECORD_MARK: Final = "★ record"
 NO_BOT: Final = "-"
 
 SortKey = Callable[[MatchSummary], "str | int | float"]
@@ -27,6 +29,7 @@ _SORT_KEYS: Final[Mapping[str, SortKey]] = MappingProxyType(
         "date": lambda summary: summary.played_at.timestamp(),
         "mode": lambda summary: summary.mode.value,
         "blue": lambda summary: summary.bots[Side.BLUE].casefold(),
+        "bot": lambda summary: summary.bots[Side.BLUE].casefold(),
         "red": lambda summary: _red_bot(summary).casefold(),
         "seed": lambda summary: summary.seed,
         "result": lambda summary: result_text(summary).casefold(),
@@ -35,34 +38,88 @@ _SORT_KEYS: Final[Mapping[str, SortKey]] = MappingProxyType(
 )
 
 
-def history_row(summary: MatchSummary) -> tuple[str, ...]:
-    """The cells of one match in the history table, in :data:`COLUMNS`.
+def short_date(played_at: datetime, now: datetime) -> str:
+    """A short date: without the year when it is the current year.
 
-    Args:
-        summary: A saved match.
-
-    Returns:
-        Date, mode, Blue, Red (``-`` in solo), seed, result and turns.
+    >>> short_date(datetime(2026, 11, 28, 22, 48), datetime(2026, 12, 1))
+    '28.11. 22:48'
+    >>> short_date(datetime(2025, 11, 28, 22, 48), datetime(2026, 12, 1))
+    '28.11.2025 22:48'
     """
+    if played_at.year == now.year:
+        return played_at.strftime("%d.%m. %H:%M")
+    return played_at.strftime("%d.%m.%Y %H:%M")
+
+
+def duel_row(summary: MatchSummary, now: datetime) -> tuple[str, ...]:
+    """The cells of one duel, in :data:`DUEL_COLUMNS`."""
     return (
-        summary.played_at.strftime(DATE_FORMAT),
-        summary.mode.value.capitalize(),
+        short_date(summary.played_at, now),
         summary.bots[Side.BLUE],
         _red_bot(summary),
-        str(summary.seed),
         result_text(summary),
         str(summary.turns),
+        str(summary.seed),
     )
 
 
-def solo_record_row(record: SoloRecord) -> tuple[str, ...]:
-    """The cells of one solo record: seed, best turns, bot and date."""
+def solo_row(
+    summary: MatchSummary, is_record: bool, crystals: int, now: datetime
+) -> tuple[str, ...]:
+    """The cells of one solo run, in :data:`SOLO_COLUMNS`.
+
+    Args:
+        summary: The solo run.
+        is_record: Whether this run holds the record of its seed.
+        crystals: How many crystals a run must deliver.
+        now: For the short date.
+    """
+    if summary.solo_turns_used is not None:
+        turns = str(summary.solo_turns_used)
+    else:
+        delivered = summary.delivered[Side.BLUE]
+        turns = f"did not finish, {delivered} / {crystals}"
     return (
-        str(record.seed),
-        str(record.turns_used),
-        record.bot,
-        record.played_at.strftime(DATE_FORMAT),
+        short_date(summary.played_at, now),
+        summary.bots[Side.BLUE],
+        turns,
+        str(summary.seed),
+        RECORD_MARK if is_record else "",
     )
+
+
+def winner_tag(summary: MatchSummary) -> str:
+    """The row colour of a duel: ``"blue"``, ``"red"`` or ``"draw"``."""
+    return "draw" if summary.winner is None else summary.winner.value
+
+
+def record_match_ids(
+    summaries: Iterable[MatchSummary], records: Iterable[SoloRecord]
+) -> set[int]:
+    """The saved solo runs that hold a record, one per record.
+
+    A record is held by the earliest saved run with its seed, its bot
+    and its number of turns.
+    """
+    runs = [
+        summary
+        for summary in summaries
+        if summary.mode is ModeKind.SOLO and summary.match_id is not None
+    ]
+    holders: set[int] = set()
+    for record in records:
+        matching = [
+            run
+            for run in runs
+            if run.seed == record.seed
+            and run.bots[Side.BLUE] == record.bot
+            and run.solo_turns_used == record.turns_used
+        ]
+        if matching:
+            earliest = min(matching, key=lambda run: run.played_at)
+            if earliest.match_id is not None:
+                holders.add(earliest.match_id)
+    return holders
 
 
 def sort_summaries(
@@ -72,14 +129,14 @@ def sort_summaries(
 
     Args:
         summaries: The matches.
-        column: One of :data:`COLUMNS`.
+        column: A column of either table (``record`` is not sortable).
         descending: Largest first.
 
     Returns:
         A new, sorted list.
 
     Raises:
-        KeyError: If ``column`` is not one of the columns.
+        KeyError: If ``column`` cannot be sorted by.
     """
     return sorted(summaries, key=_SORT_KEYS[column], reverse=descending)
 
@@ -104,7 +161,6 @@ def filter_summaries(
 def bot_names(summaries: Iterable[MatchSummary]) -> list[str]:
     """Every bot that played, once, in alphabetical order.
 
-    >>> from datetime import datetime
     >>> summary = MatchSummary(
     ...     None, datetime(2026, 1, 1), ModeKind.DUEL, 1,
     ...     {Side.BLUE: "Hard", Side.RED: "Easy"}, None,
