@@ -1,15 +1,18 @@
-"""Tests for the Play tab: choosing bots, mode and seed."""
+"""Tests for the Play page: choosing the mode, bots and seed."""
 
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 from arena.bots.source import BotSource
 from arena.gui.play_tab import PlayTab, parse_seed
 from arena.model.state import ModeKind
+from arena.storage.records import SoloRecord
 from gui_support import hidden_root
 
 BUILTINS = [BotSource.builtin(name) for name in ("Easy", "Hard", "Medium")]
 StartCall = tuple[ModeKind, BotSource, BotSource | None, int]
+RECORD = SoloRecord(5, 166, "Hard", datetime(2026, 11, 28, 22, 48))
 
 
 class ParseSeedTest(unittest.TestCase):
@@ -34,6 +37,7 @@ class PlayTabTest(unittest.TestCase):
             lambda: list(self.bots),
             self.record_start,
             self.record_stop,
+            self.solo_record,
         )
 
     def record_start(
@@ -48,14 +52,22 @@ class PlayTabTest(unittest.TestCase):
     def record_stop(self) -> None:
         self.stops += 1
 
+    @staticmethod
+    def solo_record(seed: int) -> SoloRecord | None:
+        return RECORD if seed == RECORD.seed else None
+
+    def set_seed(self, text: str) -> None:
+        self.tab.seed_entry.delete(0, "end")
+        self.tab.seed_entry.insert(0, text)
+
     def test_defaults_are_medium_against_easy(self) -> None:
         self.assertEqual(self.tab.blue_combo.get(), "Medium (built-in)")
         self.assertEqual(self.tab.red_combo.get(), "Easy (built-in)")
+        self.assertEqual(self.tab.mode_switch.selected, "Duel")
 
     def test_start_calls_back_with_choices(self) -> None:
         self.tab.blue_combo.set("Hard (built-in)")
-        self.tab.seed_entry.delete(0, "end")
-        self.tab.seed_entry.insert(0, "42")
+        self.set_seed("42")
         self.tab.start_button.invoke()
         self.assertEqual(
             self.starts,
@@ -69,16 +81,48 @@ class PlayTabTest(unittest.TestCase):
             ],
         )
 
-    def test_solo_disables_red(self) -> None:
-        self.tab.solo_button.invoke()
-        self.assertTrue(self.tab.red_combo.instate(["disabled"]))
+    def test_solo_shows_one_bot_card(self) -> None:
+        self.tab.mode_switch.select("Solo")
+        self.assertEqual(self.tab.duel_cards.winfo_manager(), "")
+        self.assertNotEqual(self.tab.solo_card.winfo_manager(), "")
+        self.assertIs(self.tab.mode, ModeKind.SOLO)
+
+    def test_solo_start_passes_no_red_bot(self) -> None:
+        self.tab.mode_switch.select("Solo")
+        self.tab.solo_combo.set("Hard (built-in)")
         self.tab.start_button.invoke()
-        mode, _, red, _ = self.starts[0]
-        self.assertEqual((mode, red), (ModeKind.SOLO, None))
+        mode, blue, red, _ = self.starts[0]
+        self.assertEqual(
+            (mode, blue, red), (ModeKind.SOLO, BotSource.builtin("Hard"), None)
+        )
+
+    def test_mode_switch_keeps_choices(self) -> None:
+        self.tab.blue_combo.set("Hard (built-in)")
+        self.tab.mode_switch.select("Solo")
+        self.assertEqual(self.tab.solo_combo.get(), "Hard (built-in)")
+        self.tab.solo_combo.set("Medium (built-in)")
+        self.tab.mode_switch.select("Duel")
+        self.assertEqual(self.tab.blue_combo.get(), "Medium (built-in)")
+        self.assertEqual(self.tab.red_combo.get(), "Easy (built-in)")
+
+    def test_start_text_follows_mode(self) -> None:
+        self.assertEqual(self.tab.start_button.cget("text"), "Start match")
+        self.tab.mode_switch.select("Solo")
+        self.assertEqual(self.tab.start_button.cget("text"), "Start run")
+
+    def test_record_line_shows_the_seed_record(self) -> None:
+        self.set_seed("5")
+        self.assertEqual(
+            self.tab.record_label.cget("text"),
+            "Best on this seed: 166 turns (Hard).",
+        )
+        for text in ("6", "abc"):
+            with self.subTest(seed=text):
+                self.set_seed(text)
+                self.assertEqual(self.tab.record_label.cget("text"), "")
 
     def test_invalid_seed_shows_error_and_does_not_start(self) -> None:
-        self.tab.seed_entry.delete(0, "end")
-        self.tab.seed_entry.insert(0, "abc")
+        self.set_seed("abc")
         self.tab.start_button.invoke()
         self.assertEqual(self.starts, [])
         self.assertNotEqual(self.tab.message_label.cget("text"), "")
@@ -91,26 +135,40 @@ class PlayTabTest(unittest.TestCase):
     def test_running_disables_start(self) -> None:
         self.tab.set_running(True)
         self.assertTrue(self.tab.start_button.instate(["disabled"]))
-        self.assertFalse(self.tab.stop_button.instate(["disabled"]))
         self.tab.stop_button.invoke()
         self.assertEqual(self.stops, 1)
         self.tab.set_running(False)
         self.assertFalse(self.tab.start_button.instate(["disabled"]))
-        self.assertTrue(self.tab.stop_button.instate(["disabled"]))
+
+    def test_stop_is_shown_only_while_running(self) -> None:
+        self.assertEqual(self.tab.stop_button.winfo_manager(), "")
+        self.tab.set_running(True)
+        self.assertNotEqual(self.tab.stop_button.winfo_manager(), "")
+        self.tab.set_running(False)
+        self.assertEqual(self.tab.stop_button.winfo_manager(), "")
+
+    def test_switching_mode_while_running_keeps_start_disabled(self) -> None:
+        self.tab.set_running(True)
+        self.tab.mode_switch.select("Solo")
+        self.tab.mode_switch.select("Duel")
+        self.assertTrue(self.tab.start_button.instate(["disabled"]))
 
     def test_new_user_bot_appears_after_refresh(self) -> None:
         self.bots.append(BotSource.from_file(Path("user_bots/my_bot.py")))
         self.tab.refresh_bots()
         self.assertIn("my_bot", self.tab.blue_combo.cget("values"))
+        self.assertIn("my_bot", self.tab.solo_combo.cget("values"))
         self.assertEqual(self.tab.blue_combo.get(), "Medium (built-in)")
 
     def test_removed_bot_falls_back_to_default(self) -> None:
         self.bots.append(BotSource.from_file(Path("user_bots/my_bot.py")))
         self.tab.refresh_bots()
         self.tab.blue_combo.set("my_bot")
+        self.tab.solo_combo.set("my_bot")
         self.bots.pop()
         self.tab.refresh_bots()
         self.assertEqual(self.tab.blue_combo.get(), "Medium (built-in)")
+        self.assertEqual(self.tab.solo_combo.get(), "Medium (built-in)")
 
 
 if __name__ == "__main__":

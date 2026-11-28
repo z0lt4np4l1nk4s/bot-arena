@@ -15,6 +15,7 @@ from arena.gui.formatting import (
     result_text,
     score_text,
     shot_lines,
+    solo_record_text,
 )
 from arena.model.actions import Action
 from arena.model.geometry import Direction, Position
@@ -22,7 +23,7 @@ from arena.model.replies import BotReply
 from arena.model.side import Side
 from arena.model.state import Event, EventKind, ModeKind
 from arena.rules import Rules
-from arena.storage.records import MatchSummary, TurnRecord
+from arena.storage.records import MatchSummary, SoloRecord, TurnRecord
 from builders import make_state, with_crystals, with_player
 
 RULES = Rules(grid_size=10)
@@ -157,6 +158,15 @@ class BotLabelTest(unittest.TestCase):
             bot_label(BotSource.from_file(Path("user_bots/my_bot.py"))),
             "my_bot",
         )
+
+
+class SoloRecordTextTest(unittest.TestCase):
+    def test_solo_record_text(self) -> None:
+        record = SoloRecord(5, 166, "Hard", datetime(2026, 11, 28))
+        self.assertEqual(
+            solo_record_text(record), "Best on this seed: 166 turns (Hard)."
+        )
+        self.assertEqual(solo_record_text(None), "")
 
 
 class ResultTextTest(unittest.TestCase):

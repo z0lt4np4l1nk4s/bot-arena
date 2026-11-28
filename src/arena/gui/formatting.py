@@ -12,7 +12,7 @@ from arena.model.geometry import Position
 from arena.model.side import Side
 from arena.model.state import EventKind, GameState, ModeKind, PlayerState
 from arena.rules import Rules
-from arena.storage.records import MatchSummary, TurnRecord
+from arena.storage.records import MatchSummary, SoloRecord, TurnRecord
 
 
 @dataclass(frozen=True)
@@ -130,6 +130,18 @@ def bot_label(source: BotSource) -> str:
     'Easy (built-in)'
     """
     return f"{source.name} (built-in)" if source.is_builtin else source.name
+
+
+def solo_record_text(record: SoloRecord | None) -> str:
+    """The record line of the Play page; empty when there is no record.
+
+    >>> from datetime import datetime
+    >>> solo_record_text(SoloRecord(5, 166, "Hard", datetime(2026, 1, 1)))
+    'Best on this seed: 166 turns (Hard).'
+    """
+    if record is None:
+        return ""
+    return f"Best on this seed: {record.turns_used} turns ({record.bot})."
 
 
 def result_text(summary: MatchSummary) -> str:

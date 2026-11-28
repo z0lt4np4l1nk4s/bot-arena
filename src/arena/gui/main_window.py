@@ -92,6 +92,7 @@ class MainWindow:
             application.bot_sources,
             self.start_match,
             self.session.stop,
+            application.repository.solo_record,
         )
         self.viewer = MatchViewer(
             self.content, application.settings.rules, sounds
