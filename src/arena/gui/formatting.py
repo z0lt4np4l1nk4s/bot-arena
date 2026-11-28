@@ -12,7 +12,13 @@ from arena.model.geometry import Position
 from arena.model.side import Side
 from arena.model.state import EventKind, GameState, ModeKind, PlayerState
 from arena.rules import Rules
-from arena.storage.records import MatchSummary, SoloRecord, TurnRecord
+from arena.storage.records import (
+    BotSummary,
+    MatchSummary,
+    SeriesSummary,
+    SoloRecord,
+    TurnRecord,
+)
 
 
 @dataclass(frozen=True)
@@ -166,6 +172,47 @@ def bot_label(source: BotSource) -> str:
     'Easy (built-in)'
     """
     return f"{source.name} (built-in)" if source.is_builtin else source.name
+
+
+def count_text(count: int, word: str, plural: str = "") -> str:
+    """A count with its word in the right number.
+
+    >>> count_text(1, "loss", "losses"), count_text(2, "draw")
+    ('1 loss', '2 draws')
+    """
+    if count == 1:
+        return f"{count} {word}"
+    return f"{count} {plural or word + 's'}"
+
+
+def bot_result_detail(bot: BotSummary) -> str:
+    """The small line on a series result card, after the wins."""
+    return " · ".join(
+        (
+            count_text(bot.draws, "draw"),
+            count_text(bot.losses, "loss", "losses"),
+            f"{bot.win_percent:.0f}% wins",
+            f"{bot.average_delivered:.1f} delivered",
+            f"{bot.average_thinking_ms:.1f} ms",
+            count_text(bot.errors, "error"),
+            count_text(bot.timeouts, "timeout"),
+        )
+    )
+
+
+def series_result_text(summary: SeriesSummary) -> str:
+    """A series in the history: ``"8 : 9, 3 draws"``."""
+    first, second = summary.first, summary.second
+    draws = count_text(first.draws, "draw")
+    return f"{first.wins} : {second.wins}, {draws}"
+
+
+def series_leader(summary: SeriesSummary) -> str | None:
+    """The name of the bot with more wins; ``None`` when equal."""
+    first, second = summary.first, summary.second
+    if first.wins == second.wins:
+        return None
+    return first.name if first.wins > second.wins else second.name
 
 
 def solo_record_text(record: SoloRecord | None) -> str:

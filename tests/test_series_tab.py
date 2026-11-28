@@ -2,17 +2,29 @@
 
 import unittest
 from concurrent.futures import Executor, ThreadPoolExecutor
+from datetime import datetime
 
 from applications import wait_for
 from arena.bots.source import BotSource
 from arena.gui.series_tab import SeriesTab
+from arena.gui.theme import MIDNIGHT
 from arena.rules import Rules
 from arena.runtime.series import SeriesRun, series_jobs
+from arena.storage.records import BotSummary, SeriesSummary
 from arena.storage.repository import InMemoryMatchRepository
 from gui_support import hidden_root
 
 TINY = Rules(duel_max_turns=10)
 BUILTINS = [BotSource.builtin(name) for name in ("Easy", "Hard", "Medium")]
+SUMMARY = SeriesSummary(
+    None,
+    datetime(2026, 11, 28, 22, 55),
+    12,
+    77,
+    BotSummary("Hard", 9, 1, 2, 7.4, 3.1, 0, 0),
+    BotSummary("Medium", 1, 9, 2, 4.1, 0.4, 0, 0),
+    stopped=False,
+)
 
 
 def thread_pool(workers: int) -> Executor:
@@ -51,6 +63,62 @@ class SeriesTabTest(unittest.TestCase):
     def message(self) -> str:
         return str(self.tab.message_label.cget("text"))
 
+    def card_names(self) -> list[str]:
+        return [
+            str(card.name_label.cget("text")) for card in self.tab.result_cards
+        ]
+
+    def test_cards_show_both_bots_after_a_run(self) -> None:
+        self.set_matches("10")
+        self.tab.start_button.invoke()
+        self.assertTrue(self.run_to_the_end())
+        for card in self.tab.result_cards:
+            with self.subTest(card=card.name_label.cget("text")):
+                self.assertRegex(str(card.wins_label.cget("text")), r"^\d+ W$")
+                self.assertIn("delivered", str(card.detail_label.cget("text")))
+
+    def test_leader_wins_in_accent(self) -> None:
+        first, second = self.tab.result_cards
+        first.show(SUMMARY.first, leading=True)
+        second.show(SUMMARY.second, leading=False)
+        self.assertEqual(
+            first.wins_label.cget("foreground"), MIDNIGHT.accent_text
+        )
+        self.assertEqual(second.wins_label.cget("foreground"), MIDNIGHT.text)
+
+    def test_history_heading_says_series_history(self) -> None:
+        self.assertEqual(
+            self.tab.history_heading.cget("text"), "Series history"
+        )
+
+    def test_history_shows_start_seed(self) -> None:
+        self.repository.save_series(SUMMARY)
+        self.tab.refresh_history()
+        row = self.tab.history_table.get_children()[0]
+        self.assertEqual(self.tab.history_table.set(row, "seed"), "77")
+        self.assertEqual(
+            self.tab.history_table.set(row, "result"), "9 : 1, 2 draws"
+        )
+
+    def test_selecting_history_row_shows_its_result(self) -> None:
+        self.repository.save_series(SUMMARY)
+        self.tab.refresh_history()
+        row = self.tab.history_table.get_children()[0]
+        self.tab.history_table.selection_set(row)
+        self.root.update()
+        self.assertEqual(self.card_names(), ["Hard", "Medium"])
+        self.assertEqual(
+            self.tab.result_cards[0].wins_label.cget("text"), "9 W"
+        )
+
+    def test_stop_is_shown_only_while_running(self) -> None:
+        self.assertEqual(self.tab.stop_button.winfo_manager(), "")
+        self.set_matches("10")
+        self.tab.start_button.invoke()
+        self.assertNotEqual(self.tab.stop_button.winfo_manager(), "")
+        self.assertTrue(self.run_to_the_end())
+        self.assertEqual(self.tab.stop_button.winfo_manager(), "")
+
     def test_defaults(self) -> None:
         self.assertEqual(self.tab.first_combo.get(), "Hard (built-in)")
         self.assertEqual(self.tab.second_combo.get(), "Medium (built-in)")
@@ -61,10 +129,7 @@ class SeriesTabTest(unittest.TestCase):
         self.tab.start_button.invoke()
         self.assertTrue(self.tab.start_button.instate(["disabled"]))
         self.assertTrue(self.run_to_the_end())
-        rows = self.tab.results_table.get_children()
-        self.assertEqual(len(rows), 2)
-        bots = [self.tab.results_table.set(row, "bot") for row in rows]
-        self.assertEqual(bots, ["Hard", "Medium"])
+        self.assertEqual(self.card_names(), ["Hard", "Medium"])
         self.assertFalse(self.tab.start_button.instate(["disabled"]))
 
     def test_progress_counts_finished_matches(self) -> None:
@@ -89,11 +154,7 @@ class SeriesTabTest(unittest.TestCase):
         self.set_matches("10")
         self.tab.start_button.invoke()
         self.assertTrue(self.run_to_the_end())
-        bots = [
-            self.tab.results_table.set(row, "bot")
-            for row in self.tab.results_table.get_children()
-        ]
-        self.assertEqual(bots, ["Hard", "Hard (second)"])
+        self.assertEqual(self.card_names(), ["Hard", "Hard (second)"])
 
     def test_finished_series_is_saved_and_listed(self) -> None:
         self.set_matches("10")

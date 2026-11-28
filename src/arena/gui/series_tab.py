@@ -1,8 +1,9 @@
-"""The Series tab: two bots play many duels in parallel.
+"""The Series page: two bots play many duels in parallel.
 
-The tab starts a :class:`~arena.runtime.series.SeriesRun` and the window
+The page starts a :class:`~arena.runtime.series.SeriesRun` and the window
 calls :meth:`SeriesTab.poll` regularly; nothing here waits for the
-matches. A finished series is saved; a stopped one is only shown.
+matches. A finished series is saved; a stopped one is only shown. The
+result is one card per bot; the series history lists the saved series.
 """
 
 import random
@@ -13,9 +14,16 @@ from tkinter import ttk
 from typing import Final
 
 from arena.bots.source import BotSource
-from arena.gui.formatting import bot_label
+from arena.gui.formatting import (
+    bot_label,
+    bot_result_detail,
+    series_leader,
+    series_result_text,
+)
+from arena.gui.history_table import short_date
 from arena.gui.play_tab import parse_seed
-from arena.gui.theme import HEADING_FONT, MIDNIGHT
+from arena.gui.theme import BODY_FONT, MIDNIGHT, SCORE_FONT, SMALL_FONT
+from arena.gui.widgets import Card
 from arena.runtime.series import SeriesMatchResult, SeriesRun, summarize
 from arena.storage.records import BotSummary, SeriesSummary
 from arena.storage.repository import MatchRepository
@@ -26,27 +34,13 @@ DEFAULT_MATCHES: Final = 20
 DEFAULT_FIRST: Final = "Hard (built-in)"
 DEFAULT_SECOND: Final = "Medium (built-in)"
 RANDOM_SEED_LIMIT: Final = 1_000_000
-DATE_FORMAT: Final = "%Y-%m-%d %H:%M"
-ERROR_COLOUR: Final = MIDNIGHT.error
-INFO_COLOUR: Final = MIDNIGHT.success
-RESULT_COLUMNS: Final = (
-    ("bot", "Bot", 140),
-    ("wins", "Wins", 60),
-    ("losses", "Losses", 60),
-    ("draws", "Draws", 60),
-    ("win_percent", "Win %", 60),
-    ("delivered", "Avg delivered", 100),
-    ("thinking", "Avg ms", 70),
-    ("errors", "Errors", 60),
-    ("timeouts", "Timeouts", 70),
-)
 HISTORY_COLUMNS: Final = (
-    ("date", "Date", 130),
-    ("first", "First", 140),
-    ("second", "Second", 140),
-    ("matches", "Matches", 70),
-    ("seed", "Start seed", 80),
-    ("result", "Wins : wins (draws)", 150),
+    ("date", "Date", 120),
+    ("first", "First", 150),
+    ("second", "Second", 150),
+    ("matches", "Matches", 80),
+    ("seed", "Start seed", 100),
+    ("result", "Result", 160),
 )
 
 CreateSeries = Callable[[BotSource, BotSource, int, int], SeriesRun]
@@ -78,8 +72,53 @@ def parse_match_count(text: str) -> int:
     return matches
 
 
+class SeriesResultCard(Card):
+    """One bot's result: its name, wins in large text and the details."""
+
+    def __init__(self, master: tk.Misc) -> None:
+        """Create an empty card."""
+        super().__init__(master)
+        top = tk.Frame(self.body, background=MIDNIGHT.surface)
+        top.pack(fill="x")
+        self.name_label = tk.Label(
+            top,
+            font=BODY_FONT,
+            background=MIDNIGHT.surface,
+            foreground=MIDNIGHT.text,
+        )
+        self.name_label.pack(side="left")
+        self.wins_label = tk.Label(
+            top,
+            font=SCORE_FONT,
+            background=MIDNIGHT.surface,
+            foreground=MIDNIGHT.text,
+        )
+        self.wins_label.pack(side="right")
+        self.detail_label = tk.Label(
+            self.body,
+            font=SMALL_FONT,
+            background=MIDNIGHT.surface,
+            foreground=MIDNIGHT.muted,
+            anchor="w",
+        )
+        self.detail_label.pack(fill="x")
+
+    def show(self, bot: BotSummary | None, leading: bool) -> None:
+        """Show ``bot``'s result; the leader's wins are in the accent."""
+        if bot is None:
+            for label in (self.name_label, self.wins_label, self.detail_label):
+                label.configure(text="")
+            return
+        self.name_label.configure(text=bot.name)
+        self.wins_label.configure(
+            text=f"{bot.wins} W",
+            foreground=MIDNIGHT.accent_text if leading else MIDNIGHT.text,
+        )
+        self.detail_label.configure(text=bot_result_detail(bot))
+
+
 class SeriesTab(ttk.Frame):
-    """Settings, progress and results of a series, and saved series."""
+    """Settings, progress and results of a series, and the series history."""
 
     def __init__(
         self,
@@ -88,7 +127,7 @@ class SeriesTab(ttk.Frame):
         create_series: CreateSeries,
         repository: MatchRepository,
     ) -> None:
-        """Create the tab.
+        """Create the page.
 
         Args:
             master: The parent widget.
@@ -97,7 +136,7 @@ class SeriesTab(ttk.Frame):
                 matches and a start seed.
             repository: Where finished series are saved.
         """
-        super().__init__(master, padding=12)
+        super().__init__(master, padding=24)
         self.list_bots = list_bots
         self.create_series = create_series
         self.repository = repository
@@ -107,6 +146,7 @@ class SeriesTab(ttk.Frame):
         self._names = ("", "")
         self._start_seed = 0
         self._started_at = datetime.now()
+        self._saved: dict[str, SeriesSummary] = {}
         self._build()
         self.refresh_bots()
         self._new_random_seed()
@@ -133,20 +173,29 @@ class SeriesTab(ttk.Frame):
     def refresh_history(self) -> None:
         """Show the saved series, newest first."""
         self.history_table.delete(*self.history_table.get_children())
+        self._saved = {}
+        now = datetime.now()
         for summary in self.repository.list_series():
-            first, second = summary.first, summary.second
-            self.history_table.insert(
+            item = self.history_table.insert(
                 "",
                 "end",
                 values=(
-                    summary.played_at.strftime(DATE_FORMAT),
-                    first.name,
-                    second.name,
+                    short_date(summary.played_at, now),
+                    summary.first.name,
+                    summary.second.name,
                     summary.matches,
                     summary.start_seed,
-                    f"{first.wins} : {second.wins} ({first.draws})",
+                    series_result_text(summary),
                 ),
             )
+            self._saved[item] = summary
+
+    def show_saved(self, summary: SeriesSummary) -> None:
+        """Show a series' result in the two cards."""
+        leader = series_leader(summary)
+        first, second = self.result_cards
+        first.show(summary.first, leading=leader == summary.first.name)
+        second.show(summary.second, leading=leader == summary.second.name)
 
     def poll(self) -> None:
         """Take finished matches and update the view (never waits)."""
@@ -156,7 +205,7 @@ class SeriesTab(ttk.Frame):
         self._results.extend(run.poll())
         self._show_progress(run)
         summary = self._summary(stopped=run.stopped)
-        self._show_results(summary)
+        self.show_saved(summary)
         if not run.is_running:
             self._finish(run, summary)
 
@@ -164,63 +213,81 @@ class SeriesTab(ttk.Frame):
         """Stop the series; matches already running finish first."""
         if self._run is not None:
             self._run.stop()
-            self._show_message("Stopping...", INFO_COLOUR)
+            self._show_message("Stopping...", "Success.TLabel")
 
     def _build(self) -> None:
-        """Settings on top, then progress, results and saved series."""
+        """Settings, progress, results and the series history."""
+        self._build_settings()
+        progress = ttk.Frame(self)
+        progress.pack(fill="x", pady=(14, 0))
+        self.progress = ttk.Progressbar(progress, maximum=1)
+        self.progress.pack(side="left", fill="x", expand=True)
+        self.progress_label = ttk.Label(progress, style="Muted.TLabel")
+        self.progress_label.pack(side="left", padx=12)
+        self.stop_button = ttk.Button(
+            progress, text="Stop", style="Ghost.TButton", command=self.stop
+        )
+        self.stop_button.pack(side="left")
+        self.message_label = ttk.Label(self, wraplength=700)
+        self.message_label.pack(fill="x", pady=(6, 0))
+        cards = ttk.Frame(self)
+        cards.pack(fill="x", pady=(10, 0))
+        self.result_cards = (SeriesResultCard(cards), SeriesResultCard(cards))
+        for column, card in enumerate(self.result_cards):
+            card.grid(
+                row=0,
+                column=column,
+                sticky="nsew",
+                padx=(0, 10 * (1 - column)),
+            )
+            cards.columnconfigure(column, weight=1, uniform="cards")
+        self.history_heading = ttk.Label(
+            self, text="Series history", style="Heading.TLabel"
+        )
+        self.history_heading.pack(anchor="w", pady=(20, 6))
+        self.history_table = _table(self, HISTORY_COLUMNS)
+        self.history_table.pack(fill="both", expand=True)
+        self.history_table.bind("<<TreeviewSelect>>", self._on_history_select)
+
+    def _build_settings(self) -> None:
+        """Both bots, the number of matches, the seed and the Run button."""
         settings = ttk.Frame(self)
         settings.pack(fill="x")
-        self.first_combo = self._bot_choice(settings, "First bot", 0)
-        self.second_combo = self._bot_choice(settings, "Second bot", 1)
-        ttk.Label(settings, text="Matches").grid(row=2, column=0, sticky="w")
+        first = Card(settings, "First bot")
+        first.pack(side="left", padx=(0, 10))
+        self.first_combo = _bot_combo(first.body)
+        second = Card(settings, "Second bot")
+        second.pack(side="left", padx=(0, 10))
+        self.second_combo = _bot_combo(second.body)
+        matches = Card(settings, "Matches")
+        matches.pack(side="left", padx=(0, 10))
         self.matches_spinbox = ttk.Spinbox(
-            settings,
+            matches.body,
             from_=FEWEST_MATCHES,
             to=MOST_MATCHES,
             increment=2,
-            width=8,
+            width=6,
         )
         self.matches_spinbox.set(str(DEFAULT_MATCHES))
-        self.matches_spinbox.grid(row=2, column=1, sticky="w", pady=3)
-        ttk.Label(settings, text="Start seed").grid(
-            row=3, column=0, sticky="w"
-        )
-        self.seed_entry = ttk.Entry(settings, width=16)
-        self.seed_entry.grid(row=3, column=1, sticky="w", pady=3)
+        self.matches_spinbox.pack()
+        seed = Card(settings, "Start seed")
+        seed.pack(side="left", padx=(0, 10))
+        self.seed_entry = ttk.Entry(seed.body, width=12)
+        self.seed_entry.pack(side="left")
         self.random_button = ttk.Button(
-            settings, text="Random", command=self._new_random_seed
+            seed.body,
+            text="Random",
+            style="Ghost.TButton",
+            command=self._new_random_seed,
         )
-        self.random_button.grid(row=3, column=2, sticky="w", padx=6)
-        buttons = ttk.Frame(self)
-        buttons.pack(fill="x", pady=8)
+        self.random_button.pack(side="left", padx=(6, 0))
         self.start_button = ttk.Button(
-            buttons, text="Start series", command=self._start
+            settings,
+            text="Run series",
+            style="Accent.TButton",
+            command=self._start,
         )
-        self.start_button.pack(side="left")
-        self.stop_button = ttk.Button(buttons, text="Stop", command=self.stop)
-        self.stop_button.pack(side="left", padx=6)
-        self.progress = ttk.Progressbar(buttons, length=260, maximum=1)
-        self.progress.pack(side="left", padx=12)
-        self.progress_label = ttk.Label(buttons, text="")
-        self.progress_label.pack(side="left")
-        self.message_label = ttk.Label(self, wraplength=700)
-        self.message_label.pack(fill="x")
-        self.results_table = _table(self, RESULT_COLUMNS, height=2)
-        self.results_table.pack(fill="x", pady=8)
-        ttk.Label(self, text="Saved series", font=HEADING_FONT).pack(
-            anchor="w", pady=(8, 4)
-        )
-        self.history_table = _table(self, HISTORY_COLUMNS, height=8)
-        self.history_table.pack(fill="both", expand=True)
-
-    def _bot_choice(
-        self, parent: ttk.Frame, title: str, row: int
-    ) -> ttk.Combobox:
-        """A labelled drop-down list of bots."""
-        ttk.Label(parent, text=title).grid(row=row, column=0, sticky="w")
-        combo = ttk.Combobox(parent, state="readonly", width=30)
-        combo.grid(row=row, column=1, columnspan=2, sticky="w", pady=3)
-        return combo
+        self.start_button.pack(side="left", anchor="s")
 
     def _new_random_seed(self) -> None:
         """Fill the seed field with a random seed."""
@@ -235,12 +302,12 @@ class SeriesTab(ttk.Frame):
             matches = parse_match_count(self.matches_spinbox.get())
             seed = parse_seed(self.seed_entry.get())
         except ValueError as error:
-            self._show_message(f"Cannot start: {error}.", ERROR_COLOUR)
+            self._show_message(f"Cannot start: {error}.", "Error.TLabel")
             return
         first = self._sources.get(self.first_combo.get())
         second = self._sources.get(self.second_combo.get())
         if first is None or second is None:
-            self._show_message("Choose both bots.", ERROR_COLOUR)
+            self._show_message("Choose both bots.", "Error.TLabel")
             return
         second_name = second.name
         if second_name == first.name:
@@ -254,8 +321,8 @@ class SeriesTab(ttk.Frame):
         self._run = run
         self.progress.configure(maximum=run.total, value=0)
         self._show_progress(run)
-        self._show_results(self._summary(stopped=False))
-        self._show_message(f"Playing {matches} matches...", INFO_COLOUR)
+        self.show_saved(self._summary(stopped=False))
+        self._show_message(f"Playing {matches} matches...", "Success.TLabel")
         self._set_running(True)
 
     def _summary(self, *, stopped: bool) -> SeriesSummary:
@@ -280,19 +347,19 @@ class SeriesTab(ttk.Frame):
         if run.failures and not run.stopped:
             # Not every seed was played from both sides: not a fair result.
             self._show_message(
-                f"The series is not saved:{problems}", ERROR_COLOUR
+                f"The series is not saved:{problems}", "Error.TLabel"
             )
             return
         if run.stopped:
             self._show_message(
                 f"The series was stopped after {summary.matches} matches "
                 f"and not saved.{problems}",
-                INFO_COLOUR,
+                "Success.TLabel",
             )
             return
         self.repository.save_series(summary)
         self.refresh_history()
-        self._show_message("Series finished and saved.", INFO_COLOUR)
+        self._show_message("Series finished and saved.", "Success.TLabel")
 
     def _show_progress(self, run: SeriesRun) -> None:
         """The progress bar and the "12 / 20 matches" text."""
@@ -301,50 +368,45 @@ class SeriesTab(ttk.Frame):
             text=f"{run.finished} / {run.total} matches"
         )
 
-    def _show_results(self, summary: SeriesSummary) -> None:
-        """One row per bot."""
-        self.results_table.delete(*self.results_table.get_children())
-        for bot in (summary.first, summary.second):
-            self.results_table.insert("", "end", values=_result_row(bot))
+    def _on_history_select(self, _event: object) -> None:
+        """Show the selected saved series in the cards."""
+        for item in self.history_table.selection():
+            summary = self._saved.get(item)
+            if summary is not None:
+                self.show_saved(summary)
 
     def _set_running(self, running: bool) -> None:
         """Allow starting only when no series is running."""
         self.start_button.state(["disabled" if running else "!disabled"])
-        self.stop_button.state(["!disabled" if running else "disabled"])
+        if running:
+            self.stop_button.pack(side="left")
+        else:
+            self.stop_button.pack_forget()
 
-    def _show_message(self, message: str, colour: str) -> None:
-        """Show a note under the buttons."""
-        self.message_label.configure(text=message, foreground=colour)
+    def _show_message(self, message: str, style: str) -> None:
+        """Show a note under the progress bar."""
+        self.message_label.configure(text=message, style=style)
 
 
-def _result_row(bot: BotSummary) -> tuple[object, ...]:
-    """The cells of one bot's results."""
-    return (
-        bot.name,
-        bot.wins,
-        bot.losses,
-        bot.draws,
-        f"{bot.win_percent:.0f}",
-        f"{bot.average_delivered:.1f}",
-        f"{bot.average_thinking_ms:.1f}",
-        bot.errors,
-        bot.timeouts,
-    )
+def _bot_combo(parent: tk.Misc) -> ttk.Combobox:
+    """A read-only drop-down list of bots inside a card."""
+    combo = ttk.Combobox(parent, state="readonly", width=24)
+    combo.pack()
+    return combo
 
 
 def _table(
-    parent: tk.Misc,
-    columns: tuple[tuple[str, str, int], ...],
-    height: int,
+    parent: tk.Misc, columns: tuple[tuple[str, str, int], ...]
 ) -> ttk.Treeview:
     """A table with the given (name, heading, width) columns."""
     table = ttk.Treeview(
         parent,
         columns=[name for name, _, _ in columns],
         show="headings",
-        height=height,
+        selectmode="browse",
+        height=8,
     )
     for name, heading, width in columns:
         table.heading(name, text=heading)
-        table.column(name, width=width, stretch=False)
+        table.column(name, width=width, stretch=name == "result")
     return table

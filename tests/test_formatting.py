@@ -9,6 +9,7 @@ from arena.bots.source import BotSource
 from arena.gui.formatting import (
     LogRow,
     bot_label,
+    bot_result_detail,
     centre_score,
     delivered_text,
     describe_action,
@@ -18,6 +19,8 @@ from arena.gui.formatting import (
     player_status,
     result_text,
     score_text,
+    series_leader,
+    series_result_text,
     shot_lines,
     solo_record_text,
 )
@@ -27,7 +30,13 @@ from arena.model.replies import BotReply
 from arena.model.side import Side
 from arena.model.state import Event, EventKind, ModeKind
 from arena.rules import Rules
-from arena.storage.records import MatchSummary, SoloRecord, TurnRecord
+from arena.storage.records import (
+    BotSummary,
+    MatchSummary,
+    SeriesSummary,
+    SoloRecord,
+    TurnRecord,
+)
 from builders import make_state, with_crystals, with_player
 
 RULES = Rules(grid_size=10)
@@ -194,6 +203,44 @@ class ScoreboardTextTest(unittest.TestCase):
         row = LogRow(2, Side.RED, "wait", "thinking", "12.0", "boom")
         self.assertEqual(log_message(row), "boom")
         self.assertEqual(log_message(replace(row, problem="")), "thinking")
+
+
+HARD = BotSummary("Hard", 9, 1, 2, 7.44, 3.06, 0, 1)
+MEDIUM = BotSummary("Medium", 1, 9, 2, 4.1, 0.4, 1, 0)
+
+
+def series(first: BotSummary, second: BotSummary) -> SeriesSummary:
+    return SeriesSummary(
+        None, datetime(2026, 1, 1), 12, 5, first, second, False
+    )
+
+
+class SeriesTextTest(unittest.TestCase):
+    def test_bot_result_detail(self) -> None:
+        self.assertEqual(
+            bot_result_detail(HARD),
+            "2 draws · 1 loss · 75% wins · 7.4 delivered · 3.1 ms"
+            " · 0 errors · 1 timeout",
+        )
+        self.assertEqual(
+            bot_result_detail(MEDIUM),
+            "2 draws · 9 losses · 8% wins · 4.1 delivered · 0.4 ms"
+            " · 1 error · 0 timeouts",
+        )
+
+    def test_series_result_text(self) -> None:
+        self.assertEqual(
+            series_result_text(series(HARD, MEDIUM)), "9 : 1, 2 draws"
+        )
+        one_draw = replace(HARD, draws=1)
+        self.assertEqual(
+            series_result_text(series(one_draw, MEDIUM)), "9 : 1, 1 draw"
+        )
+
+    def test_series_leader(self) -> None:
+        self.assertEqual(series_leader(series(HARD, MEDIUM)), "Hard")
+        self.assertEqual(series_leader(series(MEDIUM, HARD)), "Hard")
+        self.assertIsNone(series_leader(series(HARD, HARD)))
 
 
 class SoloRecordTextTest(unittest.TestCase):
