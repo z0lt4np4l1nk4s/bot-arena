@@ -15,7 +15,7 @@ from arena.gui.main_window import MainWindow
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
 from arena.model.state import ModeKind
 from arena.rules import Rules
-from gui_support import hidden_root
+from gui_support import hidden_root, run_binding
 from recorded import record_match
 
 RECORDED = record_match(turns=10)
@@ -163,8 +163,45 @@ class MainWindowTest(unittest.TestCase):
         window = self.open_window()
         self.assertEqual(
             window.tab_titles,
-            ["Play", "Match Viewer", "Editor", "History", "Series"],
+            ["Play", "Viewer", "Editor", "History", "Series"],
         )
+
+    def test_menu_click_shows_page(self) -> None:
+        window = self.open_window()
+        window.menu.invoke("history")
+        self.assertEqual(window.current_tab, str(window.history_tab))
+        self.assertEqual(window.menu.selected, "history")
+
+    def test_show_tab_selects_the_menu_item(self) -> None:
+        window = self.open_window()
+        window.show_tab(window.series_tab)
+        self.assertEqual(window.menu.selected, "series")
+        self.assertEqual(window.current_tab, str(window.series_tab))
+
+    def test_play_is_shown_first(self) -> None:
+        window = self.open_window()
+        self.assertEqual(window.current_tab, str(window.play_tab))
+        self.assertEqual(window.menu.selected, "play")
+
+    def test_ctrl_number_switches_page(self) -> None:
+        window = self.open_window()
+        run_binding(window.window, "<Control-Key-3>")
+        self.assertEqual(window.current_tab, str(window.editor_tab))
+        run_binding(window.window, "<Control-Key-5>")
+        self.assertEqual(window.current_tab, str(window.series_tab))
+
+    def test_switching_pages_keeps_a_live_match_live(self) -> None:
+        window = self.open_window()
+        window.start_match(ModeKind.DUEL, SLOW, EASY, 3)
+        self.assertTrue(
+            wait_for(lambda: window.viewer.is_live, 20, self.root.update)
+        )
+        window.menu.invoke("history")
+        self.root.update()
+        window.menu.invoke("viewer")
+        self.root.update()
+        self.assertTrue(window.viewer.is_live)
+        self.assertEqual(window.current_tab, str(window.viewer))
 
     def test_closing_during_a_series_stops_it(self) -> None:
         window = self.open_window()

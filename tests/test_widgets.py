@@ -1,0 +1,115 @@
+"""Tests for the custom widgets: segmented switch, card and side menu."""
+
+import unittest
+
+from arena.gui.icons import IconName
+from arena.gui.theme import MIDNIGHT
+from arena.gui.widgets import Card, SegmentedSwitch, SideMenu
+from gui_support import click, hidden_root
+
+
+class SegmentedSwitchTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = hidden_root(self)
+        self.changes: list[str] = []
+        self.switch = SegmentedSwitch(
+            self.root, ["Duel", "Solo"], self.changes.append
+        )
+
+    def test_first_option_is_selected_by_default(self) -> None:
+        self.assertEqual(self.switch.selected, "Duel")
+
+    def test_switch_calls_back_only_on_change(self) -> None:
+        self.switch.select("Duel")
+        self.assertEqual(self.changes, [])
+        self.switch.select("Solo")
+        self.switch.select("Solo")
+        self.assertEqual(self.changes, ["Solo"])
+        self.assertEqual(self.switch.selected, "Solo")
+
+    def test_switch_click_selects(self) -> None:
+        click(self.switch.labels["Solo"])
+        self.assertEqual(self.switch.selected, "Solo")
+        self.assertEqual(self.changes, ["Solo"])
+
+    def test_switch_rejects_unknown_option(self) -> None:
+        with self.assertRaises(ValueError):
+            self.switch.select("Series")
+
+    def test_selected_segment_uses_accent(self) -> None:
+        self.switch.select("Solo")
+        solo, duel = self.switch.labels["Solo"], self.switch.labels["Duel"]
+        self.assertEqual(solo.cget("background"), MIDNIGHT.accent)
+        self.assertEqual(duel.cget("background"), MIDNIGHT.surface)
+
+    def test_starting_selection_can_be_given(self) -> None:
+        switch = SegmentedSwitch(
+            self.root, ["Duel", "Solo"], self.changes.append, "Solo"
+        )
+        self.assertEqual(switch.selected, "Solo")
+        self.assertEqual(self.changes, [])
+
+
+class CardTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = hidden_root(self)
+
+    def test_card_has_title_and_body(self) -> None:
+        card = Card(self.root, "Blue bot")
+        self.assertEqual(card.title_label.cget("text"), "BLUE BOT")
+        self.assertEqual(card.body.master, card)
+        self.assertEqual(card.cget("background"), MIDNIGHT.surface)
+
+    def test_card_stripe_colour(self) -> None:
+        card = Card(self.root, "Red bot", stripe=MIDNIGHT.red)
+        if card.stripe is None:
+            self.fail("the card has no stripe")
+        self.assertEqual(card.stripe.cget("background"), MIDNIGHT.red)
+
+    def test_card_without_stripe(self) -> None:
+        self.assertIsNone(Card(self.root, "Bot").stripe)
+
+
+class SideMenuTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = hidden_root(self)
+        self.chosen: list[str] = []
+        self.menu = SideMenu(self.root, self.chosen.append)
+        self.menu.add_item("play", "Play", IconName.PLAY)
+        self.menu.add_item("history", "History", IconName.HISTORY)
+
+    def test_menu_lists_titles_in_order(self) -> None:
+        self.assertEqual(self.menu.titles, ["Play", "History"])
+        self.assertIsNone(self.menu.selected)
+
+    def test_menu_invoke_selects_and_calls_back(self) -> None:
+        self.menu.invoke("history")
+        self.assertEqual(self.menu.selected, "history")
+        self.assertEqual(self.chosen, ["history"])
+
+    def test_menu_select_does_not_call_back(self) -> None:
+        self.menu.select("history")
+        self.assertEqual(self.menu.selected, "history")
+        self.assertEqual(self.chosen, [])
+
+    def test_selected_item_uses_accent_background(self) -> None:
+        self.menu.select("play")
+        self.assertEqual(
+            self.menu.items["play"].cget("background"),
+            MIDNIGHT.accent_background,
+        )
+        self.assertEqual(
+            self.menu.items["history"].cget("background"), MIDNIGHT.sidebar
+        )
+
+    def test_click_on_item_invokes_it(self) -> None:
+        click(self.menu.items["history"])
+        self.assertEqual(self.chosen, ["history"])
+
+    def test_unknown_item_is_rejected(self) -> None:
+        with self.assertRaises(KeyError):
+            self.menu.select("series")
+
+
+if __name__ == "__main__":
+    unittest.main()

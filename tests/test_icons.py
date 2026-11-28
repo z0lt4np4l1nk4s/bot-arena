@@ -1,5 +1,6 @@
 """Tests for the vector icons and the icon button."""
 
+import tkinter as tk
 import unittest
 
 from arena.gui.icons import (
@@ -7,9 +8,11 @@ from arena.gui.icons import (
     ICONS,
     IconButton,
     IconName,
+    draw_icon,
     scale_polygon,
 )
-from gui_support import hidden_root
+from arena.gui.theme import MIDNIGHT
+from gui_support import hidden_root, item_option
 
 
 class IconShapeTest(unittest.TestCase):
@@ -26,6 +29,12 @@ class IconShapeTest(unittest.TestCase):
                     for x, y in polygon:
                         self.assertTrue(0 <= x <= ICON_BOX)
                         self.assertTrue(0 <= y <= ICON_BOX)
+
+    def test_menu_icons_exist(self) -> None:
+        names = {icon.value for icon in IconName}
+        for name in ("viewer", "editor", "history", "series", "log"):
+            with self.subTest(icon=name):
+                self.assertIn(name, names)
 
     def test_scale_polygon_doubles_at_48(self) -> None:
         polygon = ((0.0, 0.0), (12.0, 6.0), (24.0, 24.0))
@@ -62,6 +71,31 @@ class IconButtonTest(unittest.TestCase):
         self.assertEqual(self.button.icon, IconName.PAUSE)
         shapes = self.button.find_withtag("icon")
         self.assertEqual(len(shapes), len(ICONS[IconName.PAUSE]))
+
+    def test_icon_button_uses_given_background(self) -> None:
+        button = IconButton(
+            hidden_root(self),
+            IconName.LOG,
+            lambda: None,
+            "Log",
+            background=MIDNIGHT.sidebar,
+        )
+        self.assertEqual(button.cget("background"), MIDNIGHT.sidebar)
+
+    def test_icon_button_default_background_is_surface(self) -> None:
+        self.assertEqual(self.button.cget("background"), MIDNIGHT.surface)
+
+
+class DrawIconTest(unittest.TestCase):
+    def test_draw_icon_draws_every_polygon_in_colour(self) -> None:
+        canvas = tk.Canvas(hidden_root(self), width=20, height=20)
+        draw_icon(canvas, IconName.HISTORY, 20, MIDNIGHT.muted, "menu")
+        shapes = canvas.find_withtag("menu")
+        self.assertEqual(len(shapes), len(ICONS[IconName.HISTORY]))
+        for shape in shapes:
+            self.assertEqual(
+                item_option(canvas, shape, "fill"), MIDNIGHT.muted
+            )
 
 
 if __name__ == "__main__":

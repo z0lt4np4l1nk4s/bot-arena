@@ -1,0 +1,263 @@
+"""Small widgets that ttk cannot draw well: switch, card and side menu.
+
+They are plain tk frames and labels coloured from the theme, so they
+look the same on every system and need no images.
+"""
+
+import tkinter as tk
+from collections.abc import Callable, Sequence
+from typing import Final, Literal
+
+from arena.gui.icons import IconName, draw_icon
+from arena.gui.theme import BODY_FONT, HEADING_FONT, MIDNIGHT, SMALL_FONT
+
+STRIPE_WIDTH: Final = 3
+CARD_PADDING: Final = 10
+MENU_WIDTH: Final = 170
+MENU_ICON_SIZE: Final = 18
+
+StripeSide = Literal["top", "left", "right"]
+
+
+class SegmentedSwitch(tk.Frame):
+    """Options side by side, exactly one of them selected."""
+
+    def __init__(
+        self,
+        master: tk.Misc,
+        options: Sequence[str],
+        on_change: Callable[[str], None],
+        selected: str | None = None,
+    ) -> None:
+        """Create the switch.
+
+        Args:
+            master: The parent widget.
+            options: The texts of the options, in order.
+            on_change: Called with the option the user changed to.
+            selected: The option selected at the start; the first one if
+                not given.
+        """
+        super().__init__(master, background=MIDNIGHT.surface)
+        self.on_change = on_change
+        self.labels: dict[str, tk.Label] = {}
+        for option in options:
+            label = tk.Label(
+                self,
+                text=option,
+                font=BODY_FONT,
+                padx=16,
+                pady=5,
+                cursor="hand2",
+            )
+            label.pack(side="left")
+            label.bind("<Button-1>", self._make_click(option))
+            self.labels[option] = label
+        self._selected = selected if selected is not None else options[0]
+        self._paint()
+
+    @property
+    def selected(self) -> str:
+        """The selected option."""
+        return self._selected
+
+    def select(self, option: str) -> None:
+        """Select ``option``; tell the owner only if the choice changed.
+
+        Raises:
+            ValueError: If ``option`` is not one of the options.
+        """
+        if option not in self.labels:
+            raise ValueError(f"unknown option: {option}")
+        if option == self._selected:
+            return
+        self._selected = option
+        self._paint()
+        self.on_change(option)
+
+    def _make_click(
+        self, option: str
+    ) -> Callable[["tk.Event[tk.Label]"], None]:
+        """A click handler that selects ``option`` (a closure)."""
+
+        def click(_event: "tk.Event[tk.Label]") -> None:
+            self.select(option)
+
+        return click
+
+    def _paint(self) -> None:
+        """The selected option in the accent colour, the others muted."""
+        for option, label in self.labels.items():
+            chosen = option == self._selected
+            label.configure(
+                background=MIDNIGHT.accent if chosen else MIDNIGHT.surface,
+                foreground=MIDNIGHT.background if chosen else MIDNIGHT.muted,
+            )
+
+
+class Card(tk.Frame):
+    """A surface panel with a small title and an optional colour stripe."""
+
+    def __init__(
+        self,
+        master: tk.Misc,
+        title: str = "",
+        stripe: str | None = None,
+        stripe_side: StripeSide = "top",
+    ) -> None:
+        """Create the card; put its content into :attr:`body`.
+
+        Args:
+            master: The parent widget.
+            title: A short title, shown in small upper-case letters.
+            stripe: The colour of the stripe along one edge, if any.
+            stripe_side: The edge with the stripe.
+        """
+        super().__init__(master, background=MIDNIGHT.surface)
+        self.stripe: tk.Frame | None = None
+        if stripe is not None:
+            across = stripe_side == "top"
+            self.stripe = tk.Frame(
+                self,
+                background=stripe,
+                height=STRIPE_WIDTH if across else 0,
+                width=0 if across else STRIPE_WIDTH,
+            )
+            self.stripe.pack(side=stripe_side, fill="x" if across else "y")
+        inner = tk.Frame(self, background=MIDNIGHT.surface)
+        inner.pack(fill="both", expand=True, padx=CARD_PADDING, pady=8)
+        self.title_label = tk.Label(
+            inner,
+            text=title.upper(),
+            font=SMALL_FONT,
+            background=MIDNIGHT.surface,
+            foreground=MIDNIGHT.muted,
+            anchor="w",
+        )
+        if title:
+            self.title_label.pack(fill="x", pady=(0, 4))
+        # The body belongs to the card itself (callers build on it), but
+        # sits inside the padded frame.
+        self.body = tk.Frame(self, background=MIDNIGHT.surface)
+        self.body.pack(in_=inner, fill="both", expand=True)
+
+
+class SideMenu(tk.Frame):
+    """The menu on the left: the application's name and one item per page."""
+
+    def __init__(
+        self, master: tk.Misc, on_select: Callable[[str], None]
+    ) -> None:
+        """Create an empty menu.
+
+        Args:
+            master: The parent widget.
+            on_select: Called with an item's key when the user picks it.
+        """
+        super().__init__(master, background=MIDNIGHT.sidebar, width=MENU_WIDTH)
+        self.on_select = on_select
+        self.items: dict[str, tk.Frame] = {}
+        self._titles: list[str] = []
+        self._parts: dict[str, tuple[tk.Canvas, tk.Label]] = {}
+        self._icons: dict[str, IconName] = {}
+        self._selected: str | None = None
+        self.pack_propagate(False)
+        tk.Label(
+            self,
+            text="Bot Arena",
+            font=HEADING_FONT,
+            background=MIDNIGHT.sidebar,
+            foreground=MIDNIGHT.accent_text,
+            anchor="w",
+        ).pack(fill="x", padx=16, pady=(18, 16))
+        # A thin line between the menu and the page.
+        tk.Frame(self, background=MIDNIGHT.sidebar_border, width=1).place(
+            relx=1.0, x=-1, y=0, relheight=1.0
+        )
+
+    @property
+    def titles(self) -> list[str]:
+        """The titles of the items, in order."""
+        return list(self._titles)
+
+    @property
+    def selected(self) -> str | None:
+        """The key of the selected item, if any."""
+        return self._selected
+
+    def add_item(self, key: str, title: str, icon: IconName) -> None:
+        """Add an item at the bottom of the menu."""
+        item = tk.Frame(self, cursor="hand2")
+        item.pack(fill="x", padx=8, pady=2)
+        canvas = tk.Canvas(
+            item,
+            width=MENU_ICON_SIZE,
+            height=MENU_ICON_SIZE,
+            highlightthickness=0,
+        )
+        canvas.pack(side="left", padx=(10, 8), pady=8)
+        label = tk.Label(item, text=title, font=BODY_FONT, anchor="w")
+        label.pack(side="left", fill="x", expand=True)
+        for widget in (item, canvas, label):
+            widget.bind("<Button-1>", self._make_click(key))
+            widget.bind("<Enter>", self._make_hover(key, True))
+            widget.bind("<Leave>", self._make_hover(key, False))
+        self.items[key] = item
+        self._parts[key] = (canvas, label)
+        self._icons[key] = icon
+        self._titles.append(title)
+        self._paint(key, hovered=False)
+
+    def select(self, key: str) -> None:
+        """Highlight the item ``key`` without telling the owner.
+
+        Raises:
+            KeyError: If there is no such item.
+        """
+        if key not in self.items:
+            raise KeyError(key)
+        previous, self._selected = self._selected, key
+        if previous is not None:
+            self._paint(previous, hovered=False)
+        self._paint(key, hovered=False)
+
+    def invoke(self, key: str) -> None:
+        """Select the item ``key`` and tell the owner, as a click does."""
+        self.select(key)
+        self.on_select(key)
+
+    def _make_click(self, key: str) -> Callable[["tk.Event[tk.Misc]"], None]:
+        """A click handler for the item ``key`` (a closure)."""
+
+        def click(_event: "tk.Event[tk.Misc]") -> None:
+            self.invoke(key)
+
+        return click
+
+    def _make_hover(
+        self, key: str, hovered: bool
+    ) -> Callable[["tk.Event[tk.Misc]"], None]:
+        """A handler that lightens or restores the item ``key``."""
+
+        def hover(_event: "tk.Event[tk.Misc]") -> None:
+            self._paint(key, hovered)
+
+        return hover
+
+    def _paint(self, key: str, hovered: bool) -> None:
+        """Colour one item: selected, under the mouse or plain."""
+        if key == self._selected:
+            background, foreground = (
+                MIDNIGHT.accent_background,
+                MIDNIGHT.accent_text,
+            )
+        elif hovered:
+            background, foreground = MIDNIGHT.hover, MIDNIGHT.text
+        else:
+            background, foreground = MIDNIGHT.sidebar, MIDNIGHT.muted
+        canvas, label = self._parts[key]
+        self.items[key].configure(background=background)
+        label.configure(background=background, foreground=foreground)
+        canvas.configure(background=background)
+        canvas.delete("icon")
+        draw_icon(canvas, self._icons[key], MENU_ICON_SIZE, foreground)

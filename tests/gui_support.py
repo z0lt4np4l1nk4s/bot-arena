@@ -6,6 +6,7 @@ withdrawn root and only their own widgets are destroyed after each test.
 """
 
 import gc
+import re
 import tkinter as tk
 import unittest
 
@@ -32,6 +33,28 @@ def hidden_root(test_case: unittest.TestCase) -> tk.Tk:
     root = _shared_roots[0]
     test_case.addCleanup(remove_widgets, root)
     return root
+
+
+def click(widget: tk.Misc) -> None:
+    """Run the widget's left-click binding, as a real click would."""
+    run_binding(widget, "<Button-1>")
+
+
+def run_binding(widget: tk.Misc, sequence: str) -> None:
+    """Run the widget's own binding for ``sequence``.
+
+    Generated mouse and key events are dropped by windows that are not
+    shown or have no focus, and the shared root is hidden; so the
+    binding's script is run directly, with its event fields filled in
+    (``%W`` is the widget, every other field 0).
+    """
+    script = str(widget.bind(sequence))
+    filled = re.sub(
+        r"%(.)",
+        lambda field: str(widget) if field.group(1) == "W" else "0",
+        script,
+    )
+    widget.tk.eval(filled)
 
 
 def item_option(canvas: tk.Canvas, item: int, option: str) -> str:

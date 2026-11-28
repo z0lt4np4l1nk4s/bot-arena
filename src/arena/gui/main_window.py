@@ -1,4 +1,6 @@
-"""The main window: Play, Match Viewer, Editor, History and Series tabs.
+"""The main window: a side menu and one page at a time.
+
+The pages are Play, Viewer, Editor, History and Series.
 
 Matches run in a background thread; the window polls their events every
 50 ms with ``after`` and is the only code that touches tkinter, always on
@@ -9,6 +11,7 @@ left behind.
 
 import time
 import tkinter as tk
+from collections.abc import Callable
 from tkinter import messagebox, ttk
 from typing import Final
 
@@ -17,11 +20,13 @@ from arena.bots.source import BotSource
 from arena.gui.editor_tab import EditorTab
 from arena.gui.formatting import result_text
 from arena.gui.history_tab import HistoryTab
+from arena.gui.icons import IconName
 from arena.gui.match_session import MatchSession, find_saved_match_id
 from arena.gui.match_viewer import MatchViewer
 from arena.gui.play_tab import PlayTab
 from arena.gui.series_tab import SeriesTab
 from arena.gui.sounds import SoundEffects
+from arena.gui.widgets import SideMenu
 from arena.model.state import ModeKind
 from arena.runtime.bot_check import CheckResult, check_bot_text
 from arena.runtime.observers import (
@@ -37,11 +42,20 @@ POLL_MS: Final = 50
 CLOSE_POLL_MS: Final = 100
 CLOSE_WAIT_SECONDS: Final = 10.0
 TITLE: Final = "Bot Arena"
-MINIMUM_SIZE: Final = (1000, 650)
+MINIMUM_SIZE: Final = (1100, 700)
+# The pages in menu order: key, title and icon. Ctrl+1 ... Ctrl+5 follow
+# this order.
+PAGES: Final = (
+    ("play", "Play", IconName.PLAY),
+    ("viewer", "Viewer", IconName.VIEWER),
+    ("editor", "Editor", IconName.EDITOR),
+    ("history", "History", IconName.HISTORY),
+    ("series", "Series", IconName.SERIES),
+)
 
 
 class MainWindow:
-    """Puts the tabs into a window and connects them to the matches."""
+    """Puts the pages into a window and connects them to the matches."""
 
     def __init__(
         self,
@@ -67,41 +81,41 @@ class MainWindow:
         self._close_deadline = 0.0
         window.title(TITLE)
         window.minsize(*MINIMUM_SIZE)
-        self.notebook = ttk.Notebook(window)
-        self.notebook.pack(fill="both", expand=True)
+        self.menu = SideMenu(window, self._on_menu)
+        self.menu.pack(side="left", fill="y")
+        self.content = ttk.Frame(window)
+        self.content.pack(side="left", fill="both", expand=True)
+        self.content.rowconfigure(0, weight=1)
+        self.content.columnconfigure(0, weight=1)
         self.play_tab = PlayTab(
-            self.notebook,
+            self.content,
             application.bot_sources,
             self.start_match,
             self.session.stop,
         )
         self.viewer = MatchViewer(
-            self.notebook, application.settings.rules, sounds
+            self.content, application.settings.rules, sounds
         )
         self.history_tab = HistoryTab(
-            self.notebook,
+            self.content,
             application.repository,
             self.open_match,
             self._on_deleted,
         )
         self.editor_tab = EditorTab(
-            self.notebook,
+            self.content,
             application.library,
             self._check_bot,
             self.play_tab.refresh_bots,
         )
-        self.notebook.add(self.play_tab, text="Play")
-        self.notebook.add(self.viewer, text="Match Viewer")
-        self.notebook.add(self.editor_tab, text="Editor")
-        self.notebook.add(self.history_tab, text="History")
         self.series_tab = SeriesTab(
-            self.notebook,
+            self.content,
             application.bot_sources,
             application.create_series,
             application.repository,
         )
-        self.notebook.add(self.series_tab, text="Series")
-        self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
+        self._shown: tk.Widget = self.play_tab
+        self._add_pages()
         window.protocol("WM_DELETE_WINDOW", self.close)
         self._timer: str | None = window.after(POLL_MS, self._poll)
 
@@ -134,24 +148,54 @@ class MainWindow:
 
     @property
     def current_tab(self) -> str:
-        """The name of the tab that is shown."""
-        # Typeshed leaves Notebook.select unannotated; wrapped once here.
-        return str(self.notebook.select())  # type: ignore[no-untyped-call]
+        """The name of the page that is shown."""
+        return str(self._shown)
 
     def show_tab(self, tab: tk.Widget) -> None:
-        """Bring ``tab`` to the front."""
-        self.notebook.select(tab)  # type: ignore[no-untyped-call]
+        """Bring the page ``tab`` to the front and mark it in the menu."""
+        key = self._keys[str(tab)]
+        tab.tkraise()
+        self._shown = tab
+        self.menu.select(key)
+        self._refresh_shown(tab)
 
     @property
     def tab_titles(self) -> list[str]:
-        """The titles of the tabs, in order."""
-        # Typeshed leaves Notebook.tabs and Notebook.tab unannotated.
-        notebook = self.notebook
-        tabs = notebook.tabs()  # type: ignore[no-untyped-call]
-        return [
-            str(notebook.tab(tab, "text"))  # type: ignore[no-untyped-call]
-            for tab in tabs
-        ]
+        """The titles of the pages, in menu order."""
+        return self.menu.titles
+
+    def _add_pages(self) -> None:
+        """Stack the pages in one place, add the menu items and keys."""
+        pages: dict[str, tk.Widget] = {
+            "play": self.play_tab,
+            "viewer": self.viewer,
+            "editor": self.editor_tab,
+            "history": self.history_tab,
+            "series": self.series_tab,
+        }
+        self._pages = pages
+        self._keys = {str(page): key for key, page in pages.items()}
+        for number, (key, title, icon) in enumerate(PAGES, start=1):
+            pages[key].grid(row=0, column=0, sticky="nsew")
+            self.menu.add_item(key, title, icon)
+            self.window.bind(
+                f"<Control-Key-{number}>", self._make_shortcut(key)
+            )
+        self.show_tab(self.play_tab)
+
+    def _make_shortcut(
+        self, key: str
+    ) -> Callable[["tk.Event[tk.Misc]"], None]:
+        """A key handler that shows the page ``key`` (a closure)."""
+
+        def shortcut(_event: "tk.Event[tk.Misc]") -> None:
+            self.menu.invoke(key)
+
+        return shortcut
+
+    def _on_menu(self, key: str) -> None:
+        """The user picked a page in the menu."""
+        self.show_tab(self._pages[key])
 
     def close(self) -> None:
         """Stop a running match, wait for it, then destroy the window.
@@ -239,11 +283,11 @@ class MainWindow:
         if self.viewer.match_id == match_id:
             self.viewer.clear()
 
-    def _on_tab_changed(self, _event: object) -> None:
-        """Read the bots or the history again when their tab is shown."""
-        if self.current_tab == str(self.play_tab):
+    def _refresh_shown(self, page: tk.Widget) -> None:
+        """Read the bots or the history again when their page is shown."""
+        if page is self.play_tab:
             self.play_tab.refresh_bots()
-        elif self.current_tab == str(self.history_tab):
+        elif page is self.history_tab:
             self.history_tab.refresh()
-        elif self.current_tab == str(self.series_tab):
+        elif page is self.series_tab:
             self.series_tab.refresh_bots()
