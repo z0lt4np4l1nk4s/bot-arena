@@ -111,6 +111,10 @@ class SeriesTabTest(unittest.TestCase):
             self.tab.result_cards[0].wins_label.cget("text"), "9 W"
         )
 
+    def test_run_button_sits_in_the_progress_row(self) -> None:
+        # The settings row has no room left for it in a narrow window.
+        self.assertIs(self.tab.start_button.master, self.tab.progress.master)
+
     def test_stop_is_shown_only_while_running(self) -> None:
         self.assertEqual(self.tab.stop_button.winfo_manager(), "")
         self.set_matches("10")

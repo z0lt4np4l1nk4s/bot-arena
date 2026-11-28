@@ -107,6 +107,8 @@ class PlayTab(ttk.Frame):
             combo.configure(values=labels)
             if combo.get() not in self._sources:
                 combo.set(default if default in self._sources else "")
+        # A solo run since the last visit may have set a new record.
+        self._on_seed_changed()
 
     def set_running(self, running: bool) -> None:
         """Allow starting a match only when none is running."""

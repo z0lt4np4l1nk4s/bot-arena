@@ -344,9 +344,9 @@ class MatchViewer(ttk.Frame):
         """Remember a turn and add its rows to the log."""
         self._records.append(record)
         for row in log_rows(record):
-            tags = [row.side.value]
-            if row.problem:
-                tags.append("problem")
+            # Only one colour tag per row: Tk lets the tag created first
+            # win, so a side tag would hide the problem colour.
+            tags = ["problem"] if row.problem else [row.side.value]
             item = self.log.insert(
                 "",
                 "end",

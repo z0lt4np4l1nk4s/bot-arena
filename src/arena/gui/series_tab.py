@@ -220,6 +220,15 @@ class SeriesTab(ttk.Frame):
         self._build_settings()
         progress = ttk.Frame(self)
         progress.pack(fill="x", pady=(14, 0))
+        # In this row, not next to the settings: a narrow window has no
+        # room left there.
+        self.start_button = ttk.Button(
+            progress,
+            text="Run series",
+            style="Accent.TButton",
+            command=self._start,
+        )
+        self.start_button.pack(side="left", padx=(0, 12))
         self.progress = ttk.Progressbar(progress, maximum=1)
         self.progress.pack(side="left", fill="x", expand=True)
         self.progress_label = ttk.Label(progress, style="Muted.TLabel")
@@ -281,13 +290,6 @@ class SeriesTab(ttk.Frame):
             command=self._new_random_seed,
         )
         self.random_button.pack(side="left", padx=(6, 0))
-        self.start_button = ttk.Button(
-            settings,
-            text="Run series",
-            style="Accent.TButton",
-            command=self._start,
-        )
-        self.start_button.pack(side="left", anchor="s")
 
     def _new_random_seed(self) -> None:
         """Fill the seed field with a random seed."""
@@ -390,7 +392,7 @@ class SeriesTab(ttk.Frame):
 
 def _bot_combo(parent: tk.Misc) -> ttk.Combobox:
     """A read-only drop-down list of bots inside a card."""
-    combo = ttk.Combobox(parent, state="readonly", width=24)
+    combo = ttk.Combobox(parent, state="readonly", width=20)
     combo.pack()
     return combo
 

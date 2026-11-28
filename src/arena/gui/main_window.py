@@ -155,7 +155,11 @@ class MainWindow:
     def show_tab(self, tab: tk.Widget) -> None:
         """Bring the page ``tab`` to the front and mark it in the menu."""
         key = self._keys[str(tab)]
-        tab.tkraise()
+        # Hidden pages are taken out of the grid (not destroyed), so Tab
+        # never moves the keyboard focus into a page that is not shown.
+        if self._shown is not tab:
+            self._shown.grid_remove()
+        tab.grid()
         self._shown = tab
         self.menu.select(key)
         self._refresh_shown(tab)
@@ -182,7 +186,24 @@ class MainWindow:
             self.window.bind(
                 f"<Control-Key-{number}>", self._make_shortcut(key)
             )
+        self._fix_content_size()
+        for page in pages.values():
+            if page is not self.play_tab:
+                page.grid_remove()
         self.show_tab(self.play_tab)
+
+    def _fix_content_size(self) -> None:
+        """Keep the page area as large as the largest page.
+
+        Without this the window would change size with every page, now
+        that only the shown page is in the grid.
+        """
+        self.content.update_idletasks()
+        self.content.configure(
+            width=self.content.winfo_reqwidth(),
+            height=self.content.winfo_reqheight(),
+        )
+        self.content.grid_propagate(False)
 
     def _make_shortcut(
         self, key: str

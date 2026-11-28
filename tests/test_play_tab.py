@@ -32,6 +32,7 @@ class PlayTabTest(unittest.TestCase):
         self.bots = list(BUILTINS)
         self.starts: list[StartCall] = []
         self.stops = 0
+        self.records = {RECORD.seed: RECORD}
         self.tab = PlayTab(
             hidden_root(self),
             lambda: list(self.bots),
@@ -52,9 +53,8 @@ class PlayTabTest(unittest.TestCase):
     def record_stop(self) -> None:
         self.stops += 1
 
-    @staticmethod
-    def solo_record(seed: int) -> SoloRecord | None:
-        return RECORD if seed == RECORD.seed else None
+    def solo_record(self, seed: int) -> SoloRecord | None:
+        return self.records.get(seed)
 
     def set_seed(self, text: str) -> None:
         self.tab.seed_entry.delete(0, "end")
@@ -120,6 +120,16 @@ class PlayTabTest(unittest.TestCase):
             with self.subTest(seed=text):
                 self.set_seed(text)
                 self.assertEqual(self.tab.record_label.cget("text"), "")
+
+    def test_record_line_updates_when_the_page_is_refreshed(self) -> None:
+        self.set_seed("6")
+        self.assertEqual(self.tab.record_label.cget("text"), "")
+        self.records[6] = SoloRecord(6, 90, "Easy", RECORD.played_at)
+        self.tab.refresh_bots()
+        self.assertEqual(
+            self.tab.record_label.cget("text"),
+            "Best on this seed: 90 turns (Easy).",
+        )
 
     def test_invalid_seed_shows_error_and_does_not_start(self) -> None:
         self.set_seed("abc")

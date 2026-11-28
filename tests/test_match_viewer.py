@@ -189,6 +189,17 @@ class MatchViewerTest(unittest.TestCase):
         message = self.viewer.log.set(problems[0], "message")
         self.assertNotEqual(message, "")
 
+    def test_problem_row_has_only_the_problem_colour(self) -> None:
+        # Tk lets the tag created first win, so a side tag on the same
+        # row would hide the error colour.
+        self.viewer.show_recorded(RECORDED)
+        for item in self.viewer.log.get_children():
+            tags = list(self.viewer.log.item(item, "tags"))
+            if "problem" in tags:
+                with self.subTest(item=item):
+                    self.assertNotIn("blue", tags)
+                    self.assertNotIn("red", tags)
+
     def test_scoreboard_shows_the_match(self) -> None:
         self.viewer.show_recorded(RECORDED)
         board = self.viewer.scoreboard

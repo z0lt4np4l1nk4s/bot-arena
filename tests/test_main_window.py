@@ -178,6 +178,21 @@ class MainWindowTest(unittest.TestCase):
         self.assertEqual(window.menu.selected, "series")
         self.assertEqual(window.current_tab, str(window.series_tab))
 
+    def test_hidden_pages_are_not_gridded(self) -> None:
+        # Gridded pages under the shown one would still take keyboard
+        # focus with Tab.
+        window = self.open_window()
+        window.show_tab(window.history_tab)
+        for page in (
+            window.play_tab,
+            window.viewer,
+            window.editor_tab,
+            window.series_tab,
+        ):
+            with self.subTest(page=str(page)):
+                self.assertEqual(page.winfo_manager(), "")
+        self.assertEqual(window.history_tab.winfo_manager(), "grid")
+
     def test_play_is_shown_first(self) -> None:
         window = self.open_window()
         self.assertEqual(window.current_tab, str(window.play_tab))
