@@ -14,20 +14,17 @@ from typing import Final
 from arena.gui.completion import completions
 from arena.gui.completion_popup import CompletionPopup
 from arena.gui.syntax import TAGS, highlight_spans
+from arena.gui.theme import (
+    EDITOR_COLOURS,
+    EDITOR_SELECTION,
+    ERROR_LINE_BACKGROUND,
+    LINE_NUMBERS_BACKGROUND,
+    LINE_NUMBERS_COLOUR,
+    MIDNIGHT,
+)
 
 REFRESH_DELAY_MS: Final = 150
 INDENT: Final = "    "
-TAG_COLOURS: Final = {
-    "keyword": "#7c3aed",
-    "builtin": "#0e7490",
-    "string": "#a16207",
-    "comment": "#6b7280",
-    "number": "#b45309",
-    "definition": "#1d4ed8",
-}
-ERROR_BACKGROUND: Final = "#f8d0d0"
-NUMBERS_COLOUR: Final = "#8a8f98"
-NUMBERS_BACKGROUND: Final = "#eeebe4"
 _WORD_CHARACTERS: Final = (
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
 )
@@ -173,8 +170,8 @@ class CodeEditor(ttk.Frame):
             borderwidth=0,
             highlightthickness=0,
             font=normal,
-            foreground=NUMBERS_COLOUR,
-            background=NUMBERS_BACKGROUND,
+            foreground=LINE_NUMBERS_COLOUR,
+            background=LINE_NUMBERS_BACKGROUND,
             state="disabled",
             cursor="arrow",
         )
@@ -188,6 +185,12 @@ class CodeEditor(ttk.Frame):
             borderwidth=0,
             highlightthickness=0,
             padx=6,
+            background=MIDNIGHT.background,
+            foreground=MIDNIGHT.text,
+            insertbackground=MIDNIGHT.text,
+            selectbackground=EDITOR_SELECTION,
+            selectforeground=MIDNIGHT.text,
+            inactiveselectbackground=EDITOR_SELECTION,
         )
         scrollbar = ttk.Scrollbar(self, orient="vertical")
         horizontal = ttk.Scrollbar(
@@ -209,11 +212,11 @@ class CodeEditor(ttk.Frame):
         for tag in TAGS:
             self.text_widget.tag_configure(
                 tag,
-                foreground=TAG_COLOURS[tag],
+                foreground=EDITOR_COLOURS[tag],
                 font=self._fonts.get(tag, normal),
             )
         self.text_widget.tag_configure(
-            "error_line", background=ERROR_BACKGROUND
+            "error_line", background=ERROR_LINE_BACKGROUND
         )
         self.text_widget.tag_lower("error_line")
         self.completion_popup = CompletionPopup(self.text_widget)

@@ -27,6 +27,7 @@ from arena.bots.source import BotSource
 from arena.errors import ArenaError
 from arena.gui.main_window import MainWindow
 from arena.gui.sounds import SoundEffects, choose_player
+from arena.gui.theme import apply_theme, use_dark_title_bar
 from arena.model.side import Side
 from arena.model.state import ModeKind
 from arena.storage.records import RecordedMatch
@@ -76,6 +77,8 @@ def run_window(application: Application) -> int:
     """
     _use_sharp_text_on_windows()
     root = tk.Tk()
+    apply_theme(root)
+    use_dark_title_bar(root)
     MainWindow(root, application, SoundEffects(choose_player()))
     root.mainloop()
     return 0

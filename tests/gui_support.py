@@ -9,12 +9,15 @@ import gc
 import tkinter as tk
 import unittest
 
+from arena.gui.theme import apply_theme
+
 _shared_roots: list[tk.Tk] = []
 
 
 def hidden_root(test_case: unittest.TestCase) -> tk.Tk:
     """The shared withdrawn root; the test's widgets are removed after it.
 
+    It uses the window's dark theme, so named fonts and styles exist.
     Skips the test when there is no display to open a window on.
     """
     if not _shared_roots:
@@ -24,6 +27,7 @@ def hidden_root(test_case: unittest.TestCase) -> tk.Tk:
             message = f"no display for tkinter: {error}"
             raise unittest.SkipTest(message) from error
         root.withdraw()
+        apply_theme(root)
         _shared_roots.append(root)
     root = _shared_roots[0]
     test_case.addCleanup(remove_widgets, root)

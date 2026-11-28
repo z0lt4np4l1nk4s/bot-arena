@@ -5,12 +5,8 @@ from dataclasses import replace
 
 from arena.engine.modes import Duel
 from arena.gui.formatting import shot_lines
-from arena.gui.map_canvas import (
-    CRYSTAL_COLOURS,
-    GOLDEN_COLOUR,
-    SIDE_COLOURS,
-    MapCanvas,
-)
+from arena.gui.map_canvas import GOLDEN_COLOUR, MapCanvas
+from arena.gui.theme import CRYSTAL_COLOURS, SIDE_COLOURS
 from arena.model.geometry import Position
 from arena.model.side import Side
 from arena.model.state import GameState, Trap

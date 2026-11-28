@@ -17,6 +17,7 @@ from arena.gui.history_table import (
     solo_record_row,
     sort_summaries,
 )
+from arena.gui.theme import HEADING_FONT
 from arena.model.state import ModeKind
 from arena.storage.records import MatchSummary, RecordedMatch
 from arena.storage.repository import MatchRepository
@@ -174,9 +175,9 @@ class HistoryTab(ttk.Frame):
 
     def _build_records(self) -> None:
         """The table of solo records under the matches."""
-        ttk.Label(
-            self, text="Solo records", font=("TkDefaultFont", 11, "bold")
-        ).grid(row=2, column=0, sticky="w", pady=(12, 4))
+        ttk.Label(self, text="Solo records", font=HEADING_FONT).grid(
+            row=2, column=0, sticky="w", pady=(12, 4)
+        )
         self.records_table = ttk.Treeview(
             self,
             columns=[name for name, _, _ in RECORD_COLUMNS],

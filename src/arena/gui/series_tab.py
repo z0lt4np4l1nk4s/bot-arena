@@ -15,6 +15,7 @@ from typing import Final
 from arena.bots.source import BotSource
 from arena.gui.formatting import bot_label
 from arena.gui.play_tab import parse_seed
+from arena.gui.theme import HEADING_FONT, MIDNIGHT
 from arena.runtime.series import SeriesMatchResult, SeriesRun, summarize
 from arena.storage.records import BotSummary, SeriesSummary
 from arena.storage.repository import MatchRepository
@@ -26,8 +27,8 @@ DEFAULT_FIRST: Final = "Hard (built-in)"
 DEFAULT_SECOND: Final = "Medium (built-in)"
 RANDOM_SEED_LIMIT: Final = 1_000_000
 DATE_FORMAT: Final = "%Y-%m-%d %H:%M"
-ERROR_COLOUR: Final = "#b3261e"
-INFO_COLOUR: Final = "#2e6b30"
+ERROR_COLOUR: Final = MIDNIGHT.error
+INFO_COLOUR: Final = MIDNIGHT.success
 RESULT_COLUMNS: Final = (
     ("bot", "Bot", 140),
     ("wins", "Wins", 60),
@@ -206,9 +207,9 @@ class SeriesTab(ttk.Frame):
         self.message_label.pack(fill="x")
         self.results_table = _table(self, RESULT_COLUMNS, height=2)
         self.results_table.pack(fill="x", pady=8)
-        ttk.Label(
-            self, text="Saved series", font=("TkDefaultFont", 11, "bold")
-        ).pack(anchor="w", pady=(8, 4))
+        ttk.Label(self, text="Saved series", font=HEADING_FONT).pack(
+            anchor="w", pady=(8, 4)
+        )
         self.history_table = _table(self, HISTORY_COLUMNS, height=8)
         self.history_table.pack(fill="both", expand=True)
 

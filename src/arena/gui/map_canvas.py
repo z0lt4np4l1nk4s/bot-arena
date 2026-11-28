@@ -5,35 +5,29 @@ marked with their owner's colour.
 """
 
 import tkinter as tk
-from collections.abc import Mapping
-from types import MappingProxyType
 from typing import Final
 
 from arena.gui.formatting import shot_lines
+from arena.gui.theme import (
+    BASE_COLOURS,
+    CRYSTAL_COLOURS,
+    CRYSTAL_OUTLINES,
+    GOLDEN_OUTLINE,
+    MIDNIGHT,
+    SIDE_COLOURS,
+    STUNNED_COLOUR,
+)
 from arena.model.geometry import Position
 from arena.model.side import Side
 from arena.model.state import GameState, PlayerState
 from arena.rules import Rules
 
-SIDE_COLOURS: Final[Mapping[Side, str]] = MappingProxyType(
-    {Side.BLUE: "#2f6fdd", Side.RED: "#d64545"}
-)
-BASE_COLOURS: Final[Mapping[Side, str]] = MappingProxyType(
-    {Side.BLUE: "#cfdcf7", Side.RED: "#f5d0d0"}
-)
-BACKGROUND: Final = "#e4e0d8"
-FLOOR_COLOUR: Final = "#f4f1ea"
-GRID_COLOUR: Final = "#e2ddd2"
-WALL_COLOUR: Final = "#555555"
-CRYSTAL_COLOURS: Final[Mapping[Side, str]] = MappingProxyType(
-    {Side.BLUE: "#5fa2ff", Side.RED: "#ff7b7b"}
-)
-CRYSTAL_OUTLINES: Final[Mapping[Side, str]] = MappingProxyType(
-    {Side.BLUE: "#1f56b8", Side.RED: "#b02c2c"}
-)
-GOLDEN_COLOUR: Final = "#f2c230"
-GOLDEN_OUTLINE: Final = "#9a7300"
-DISABLED_COLOUR: Final = "#f2b134"
+BACKGROUND: Final = MIDNIGHT.background
+FLOOR_COLOUR: Final = MIDNIGHT.floor
+GRID_COLOUR: Final = MIDNIGHT.grid
+WALL_COLOUR: Final = MIDNIGHT.wall
+GOLDEN_COLOUR: Final = MIDNIGHT.golden
+DISABLED_COLOUR: Final = STUNNED_COLOUR
 MINIMUM_CELL_SIZE: Final = 8
 
 Box = tuple[float, float, float, float]
@@ -89,7 +83,7 @@ class MapCanvas(tk.Canvas):
                 width // 2,
                 height // 2,
                 text="No match yet",
-                fill=WALL_COLOUR,
+                fill=MIDNIGHT.muted,
                 font=("TkDefaultFont", 14),
                 tags="placeholder",
             )
@@ -257,7 +251,7 @@ class MapCanvas(tk.Canvas):
         self.create_oval(
             *self._inner_box(player.position, 0.1),
             fill=SIDE_COLOURS[player.side],
-            outline=DISABLED_COLOUR if disabled else "white",
+            outline=DISABLED_COLOUR if disabled else MIDNIGHT.text,
             width=3 if disabled else 1,
             tags="bot",
         )

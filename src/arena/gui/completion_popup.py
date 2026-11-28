@@ -10,11 +10,12 @@ from collections.abc import Sequence
 from typing import Final
 
 from arena.gui.completion import Completion
+from arena.gui.theme import MIDNIGHT
 
 VISIBLE_ROWS: Final = 8
-BACKGROUND: Final = "#ffffff"
-DETAIL_COLOUR: Final = "#555555"
-SELECTED_BACKGROUND: Final = "#dbe7ff"
+BACKGROUND: Final = MIDNIGHT.surface
+DETAIL_COLOUR: Final = MIDNIGHT.muted
+SELECTED_BACKGROUND: Final = MIDNIGHT.accent_background
 
 
 class CompletionPopup:
@@ -41,8 +42,9 @@ class CompletionPopup:
             exportselection=False,
             font=text_widget.cget("font"),
             background=BACKGROUND,
+            foreground=MIDNIGHT.text,
             selectbackground=SELECTED_BACKGROUND,
-            selectforeground="black",
+            selectforeground=MIDNIGHT.text,
             borderwidth=1,
             relief="solid",
         )

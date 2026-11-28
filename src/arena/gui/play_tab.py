@@ -13,14 +13,15 @@ from typing import Final
 
 from arena.bots.source import BotSource
 from arena.gui.formatting import bot_label
+from arena.gui.theme import MIDNIGHT, TITLE_FONT
 from arena.model.state import ModeKind
 
 LARGEST_SEED: Final = 2**63 - 1
 RANDOM_SEED_LIMIT: Final = 1_000_000
 DEFAULT_BLUE: Final = "Medium (built-in)"
 DEFAULT_RED: Final = "Easy (built-in)"
-ERROR_COLOUR: Final = "#b3261e"
-INFO_COLOUR: Final = "#2e6b30"
+ERROR_COLOUR: Final = MIDNIGHT.error
+INFO_COLOUR: Final = MIDNIGHT.success
 
 StartCallback = Callable[[ModeKind, BotSource, BotSource | None, int], None]
 
@@ -106,9 +107,9 @@ class PlayTab(ttk.Frame):
 
     def _build(self) -> None:
         """Lay out the form in a grid."""
-        ttk.Label(
-            self, text="Start a match", font=("TkDefaultFont", 16, "bold")
-        ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 16))
+        ttk.Label(self, text="Start a match", font=TITLE_FONT).grid(
+            row=0, column=0, columnspan=3, sticky="w", pady=(0, 16)
+        )
         ttk.Label(self, text="Mode").grid(row=1, column=0, sticky="w")
         modes = ttk.Frame(self)
         modes.grid(row=1, column=1, columnspan=2, sticky="w", pady=4)

@@ -11,14 +11,16 @@ from enum import Enum
 from types import MappingProxyType
 from typing import Final, TypeAlias
 
+from arena.gui.theme import MIDNIGHT
+
 Polygon: TypeAlias = tuple[tuple[float, float], ...]
 
 ICON_BOX: Final = 24
-NORMAL_BACKGROUND: Final = "#e9e6df"
-HOVER_BACKGROUND: Final = "#f7f4ee"
-PRESSED_BACKGROUND: Final = "#d3cfc6"
-ICON_COLOUR: Final = "#2b2d33"
-DISABLED_COLOUR: Final = "#a8a8a8"
+NORMAL_BACKGROUND: Final = MIDNIGHT.surface
+HOVER_BACKGROUND: Final = MIDNIGHT.border
+PRESSED_BACKGROUND: Final = MIDNIGHT.accent_background
+ICON_COLOUR: Final = MIDNIGHT.text
+DISABLED_COLOUR: Final = MIDNIGHT.disabled
 
 
 class IconName(Enum):

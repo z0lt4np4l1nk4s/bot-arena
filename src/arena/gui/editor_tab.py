@@ -22,6 +22,7 @@ from arena.bots.library import (
 from arena.bots.registry import builtin_bots
 from arena.errors import BotFileError
 from arena.gui.code_editor import CodeEditor
+from arena.gui.theme import HEADING_FONT, MIDNIGHT
 from arena.runtime.bot_check import CheckResult
 
 CheckFunction: TypeAlias = Callable[[str, str], CheckResult]
@@ -29,8 +30,8 @@ CheckFunction: TypeAlias = Callable[[str, str], CheckResult]
 CHECK_POLL_MS: Final = 100
 BUILTIN_PREFIX: Final = "builtin/"
 USER_PREFIX: Final = "user/"
-ERROR_COLOUR: Final = "#b3261e"
-INFO_COLOUR: Final = "#2e6b30"
+ERROR_COLOUR: Final = MIDNIGHT.error
+INFO_COLOUR: Final = MIDNIGHT.success
 
 
 class EditorTab(ttk.Frame):
@@ -146,7 +147,7 @@ class EditorTab(ttk.Frame):
             left, show="tree", selectmode="browse", height=20
         )
         self.bot_list.column("#0", width=200)
-        self.bot_list.tag_configure("builtin", foreground="#666666")
+        self.bot_list.tag_configure("builtin", foreground=MIDNIGHT.muted)
         self.bot_list.grid(row=0, column=0, columnspan=2, sticky="ns")
         self.bot_list.bind("<<TreeviewSelect>>", self._on_list_select)
         self.new_button = ttk.Button(left, text="New bot", command=self._new)
@@ -174,7 +175,7 @@ class EditorTab(ttk.Frame):
         right.columnconfigure(0, weight=1)
         top = ttk.Frame(right)
         top.grid(row=0, column=0, sticky="ew", pady=(0, 6))
-        self.title_label = ttk.Label(top, font=("TkDefaultFont", 12, "bold"))
+        self.title_label = ttk.Label(top, font=HEADING_FONT)
         self.title_label.pack(side="left")
         self.check_button = ttk.Button(top, text="Check", command=self._check)
         self.check_button.pack(side="right")

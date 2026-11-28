@@ -11,17 +11,13 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Final
 
 from arena.gui.effects import Effect, EffectKind
-from arena.gui.map_canvas import (
-    DISABLED_COLOUR,
-    GOLDEN_COLOUR,
-    SIDE_COLOURS,
-    MapCanvas,
-)
+from arena.gui.map_canvas import DISABLED_COLOUR, GOLDEN_COLOUR, MapCanvas
+from arena.gui.theme import MIDNIGHT, SIDE_COLOURS
 
 FRAME_MS: Final = 30
 LONGEST_MS: Final = 300
 SHORTEST_MS: Final = 60
-FLASH_COLOUR: Final = "#ffd34d"
+FLASH_COLOUR: Final = MIDNIGHT.flash
 TAG: Final = "effect"
 
 

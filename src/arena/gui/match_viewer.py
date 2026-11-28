@@ -15,7 +15,7 @@ from arena.gui.animations import EffectAnimator, animation_duration_ms
 from arena.gui.effects import turn_effects
 from arena.gui.formatting import log_rows, player_status, score_text
 from arena.gui.icons import IconButton, IconName
-from arena.gui.map_canvas import SIDE_COLOURS, MapCanvas
+from arena.gui.map_canvas import MapCanvas
 from arena.gui.playback import (
     DEFAULT_SPEED,
     SPEED_RANGE,
@@ -24,6 +24,11 @@ from arena.gui.playback import (
     tick_delay_ms,
 )
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
+from arena.gui.theme import (
+    MIDNIGHT,
+    SCORE_FONT,
+    SIDE_LIGHT_COLOURS,
+)
 from arena.model.side import Side
 from arena.model.state import GameState
 from arena.rules import Rules
@@ -37,8 +42,8 @@ LOG_COLUMNS: Final = (
     ("thinking", "Thinking (ms)", 105),
     ("problem", "Problem", 150),
 )
-PROBLEM_BACKGROUND: Final = "#fbe3e3"
-CURRENT_BACKGROUND: Final = "#fff4c2"
+PROBLEM_COLOUR: Final = MIDNIGHT.error
+CURRENT_BACKGROUND: Final = MIDNIGHT.accent_background
 
 
 class MatchViewer(ttk.Frame):
@@ -169,13 +174,11 @@ class MatchViewer(ttk.Frame):
         header.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         self.title_label = ttk.Label(header, font=("TkDefaultFont", 11))
         self.title_label.pack(side="left")
-        self.score_label = ttk.Label(
-            header, font=("TkDefaultFont", 16, "bold")
-        )
+        self.score_label = ttk.Label(header, font=SCORE_FONT)
         self.score_label.pack(side="left", padx=24)
         self.status_labels: dict[Side, ttk.Label] = {}
         for side in Side:
-            label = ttk.Label(header, foreground=SIDE_COLOURS[side])
+            label = ttk.Label(header, foreground=SIDE_LIGHT_COLOURS[side])
             label.pack(side="left", padx=8)
             self.status_labels[side] = label
 
@@ -228,7 +231,7 @@ class MatchViewer(ttk.Frame):
         )
         # Sound can be switched even when no match is shown.
         self.buttons.remove(self.sound_button)
-        self.hint_label = ttk.Label(left, foreground="#666666")
+        self.hint_label = ttk.Label(left, style="Muted.TLabel")
         self.hint_label.grid(row=2, column=0, sticky="w")
 
     def _button(
@@ -270,8 +273,10 @@ class MatchViewer(ttk.Frame):
             self.log.heading(name, text=heading)
             self.log.column(name, width=width, stretch=name == "message")
         for side in Side:
-            self.log.tag_configure(side.value, foreground=SIDE_COLOURS[side])
-        self.log.tag_configure("problem", background=PROBLEM_BACKGROUND)
+            self.log.tag_configure(
+                side.value, foreground=SIDE_LIGHT_COLOURS[side]
+            )
+        self.log.tag_configure("problem", foreground=PROBLEM_COLOUR)
         self.log.tag_configure("current", background=CURRENT_BACKGROUND)
         scrollbar = ttk.Scrollbar(
             frame, orient="vertical", command=self.log.yview
