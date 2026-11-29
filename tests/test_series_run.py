@@ -5,6 +5,7 @@ import unittest
 from collections.abc import Callable
 from concurrent.futures import Executor, Future
 from pathlib import Path
+from unittest import mock
 
 from applications import wait_for
 from arena.bots.source import BotSource
@@ -16,7 +17,9 @@ from arena.runtime.series import (
     SeriesRun,
     default_workers,
     series_jobs,
+    start_worker,
 )
+from arena.utilities.logger import LogSettings
 
 SHORT = Rules(duel_max_turns=20)
 BOT_FILES = Path(__file__).parent / "bot_files"
@@ -78,6 +81,22 @@ def finished_result(seed: int) -> SeriesMatchResult:
 
 MEDIUM = BotSource.builtin("Medium")
 EASY = BotSource.builtin("Easy")
+
+
+class WorkerStartTest(unittest.TestCase):
+    def test_worker_sets_up_logging_like_the_app(self) -> None:
+        # A fresh (spawned) worker has no logging until it is set up, so
+        # errors in it would vanish.
+        settings = LogSettings()
+        target = "arena.runtime.series.configure_logging"
+        with mock.patch(target) as configure:
+            start_worker(mock.Mock(), settings)
+        configure.assert_called_once_with(settings)
+
+    def test_worker_without_settings_leaves_logging_alone(self) -> None:
+        with mock.patch("arena.runtime.series.configure_logging") as configure:
+            start_worker(mock.Mock(), None)
+        configure.assert_not_called()
 
 
 class SeriesRunTest(unittest.TestCase):

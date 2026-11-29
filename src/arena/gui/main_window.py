@@ -47,7 +47,7 @@ TITLE: Final = "Bot Arena"
 MINIMUM_SIZE: Final = (1100, 700)
 # The share of the screen the window takes when it opens.
 STARTING_SHARE: Final = 0.85
-# The pages in menu order: key, title and icon. Ctrl+1 ... Ctrl+5 follow
+# The pages in menu order: key, title and icon. Ctrl+1 ... Ctrl+6 follow
 # this order.
 PAGES: Final = (
     ("play", "Play", IconName.PLAY),

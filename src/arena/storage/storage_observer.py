@@ -8,7 +8,6 @@ from arena.storage.records import (
     TurnRecord,
 )
 from arena.storage.repository import MatchRepository
-from arena.utilities.decorators import log_exceptions
 
 
 class StorageObserver:
@@ -35,7 +34,6 @@ class StorageObserver:
     def on_match_failed(self, message: str) -> None:
         """A failed match has nothing to save."""
 
-    @log_exceptions("storage")
     def on_match_finished(self, match: RecordedMatch, stopped: bool) -> None:
         """Save a match that ended normally, and a better solo result."""
         if stopped:

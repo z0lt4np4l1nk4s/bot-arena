@@ -2,11 +2,15 @@
 
 import time
 import unittest
+from unittest import mock
 
+from arena.bots.source import BotSource
+from arena.rules import DEFAULT_RULES
 from arena.runtime.bot_check import check_bot_text
-from arena.runtime.series import play_series_match
-from arena.storage.storage_observer import StorageObserver
+from arena.runtime.series import play_series_match, series_jobs
 from arena.utilities.decorators import log_exceptions, measure_time, memoize
+
+EASY = BotSource.builtin("Easy")
 
 
 class MemoizeTest(unittest.TestCase):
@@ -79,16 +83,36 @@ class LogExceptionsTest(unittest.TestCase):
         self.assertIn("divide", output)
         self.assertIn("ZeroDivisionError", output)
 
-    def test_entry_points_log_their_exceptions(self) -> None:
-        # Code that runs in a worker process or thread, where an error
-        # would otherwise only show up as a failed future.
-        for function in (
-            play_series_match,
-            check_bot_text,
-            StorageObserver.on_match_finished,
+    def test_a_failed_series_match_is_logged_with_its_traceback(
+        self,
+    ) -> None:
+        # It runs in a worker process; the window only sees a failed
+        # future, so the traceback has to reach the log from here.
+        job = series_jobs(EASY, EASY, 2, 1, DEFAULT_RULES)[0]
+        failing = mock.patch(
+            "arena.runtime.series.MatchRunner",
+            side_effect=RuntimeError("boom"),
+        )
+        with (
+            failing,
+            self.assertLogs("arena.runtime", "ERROR") as logs,
+            self.assertRaises(RuntimeError),
         ):
-            with self.subTest(function=function.__name__):
-                self.assertTrue(hasattr(function, "__wrapped__"))
+            play_series_match(job)
+        self.assertIn("play_series_match", "\n".join(logs.output))
+
+    def test_a_failed_check_is_logged_with_its_traceback(self) -> None:
+        failing = mock.patch(
+            "arena.runtime.bot_check.BotProcess",
+            side_effect=RuntimeError("boom"),
+        )
+        with (
+            failing,
+            self.assertLogs("arena.runtime", "ERROR") as logs,
+            self.assertRaises(RuntimeError),
+        ):
+            check_bot_text("mine", "x = 1\n", DEFAULT_RULES)
+        self.assertIn("check_bot_text", "\n".join(logs.output))
 
     def test_log_exceptions_passes_results_through(self) -> None:
         @log_exceptions("test")

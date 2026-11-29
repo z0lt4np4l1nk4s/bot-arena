@@ -2,7 +2,7 @@
 
 A separate process keeps a broken or slow bot from freezing or crashing
 the application, and lets a bot that hangs be killed and restarted. The
-process is started with *spawn* on every operating system, so it gets only
+process is started with *spawn* on every platform, so it gets only
 picklable data (the bot's source, the logging settings) and creates the
 bot itself.
 

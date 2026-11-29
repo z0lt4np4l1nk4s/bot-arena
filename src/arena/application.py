@@ -137,7 +137,7 @@ class Application:
         jobs = series_jobs(
             first, second, matches, start_seed, self.settings.rules
         )
-        return SeriesRun(jobs)
+        return SeriesRun(jobs, log_settings=self.settings.log_settings)
 
     def close(self) -> None:
         """Close the match history and the log file this object opened."""

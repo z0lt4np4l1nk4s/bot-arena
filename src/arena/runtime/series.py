@@ -27,7 +27,11 @@ from arena.runtime.clients import BotClient, InProcessBotClient
 from arena.runtime.match_runner import MatchRunner, StopSignal
 from arena.storage.records import BotSummary, RecordedMatch, SeriesSummary
 from arena.utilities.decorators import log_exceptions
-from arena.utilities.logger import get_logger
+from arena.utilities.logger import (
+    LogSettings,
+    configure_logging,
+    get_logger,
+)
 
 MOST_WORKERS: Final = 8
 
@@ -104,7 +108,7 @@ def series_jobs(
     return jobs
 
 
-@log_exceptions("series")
+@log_exceptions("runtime")
 def play_series_match(job: SeriesJob) -> SeriesMatchResult:
     """Play one match of a series (runs in a worker process).
 
@@ -230,19 +234,27 @@ def default_workers() -> int:
     return max(1, min(processors - 1, MOST_WORKERS))
 
 
-def _remember_stop_signal(signal: StopSignal) -> None:
-    """Keep the series' stop signal in this worker process."""
+def start_worker(signal: StopSignal, log_settings: LogSettings | None) -> None:
+    """Prepare a worker process: keep the stop signal, set up logging.
+
+    A spawned worker starts with logging switched off, so without this
+    an error in it (see :func:`play_series_match`) would vanish.
+    """
     _worker_stop_signal[:] = [signal]
+    if log_settings is not None:
+        configure_logging(log_settings)
 
 
-def _process_pool(workers: int, signal: StopSignal) -> Executor:
-    """Worker processes started fresh (spawn) that know the stop signal."""
+def _process_pool(
+    workers: int, signal: StopSignal, log_settings: LogSettings | None
+) -> Executor:
+    """Worker processes started fresh (spawn), set up by start_worker."""
     context = multiprocessing.get_context("spawn")
     return ProcessPoolExecutor(
         workers,
         mp_context=context,
-        initializer=_remember_stop_signal,
-        initargs=(signal,),
+        initializer=start_worker,
+        initargs=(signal, log_settings),
     )
 
 
@@ -259,6 +271,7 @@ class SeriesRun:
         jobs: Sequence[SeriesJob],
         workers: int | None = None,
         executor_factory: Callable[[int], Executor] | None = None,
+        log_settings: LogSettings | None = None,
     ) -> None:
         """Prepare a series; nothing runs until :meth:`start`.
 
@@ -268,6 +281,8 @@ class SeriesRun:
                 :func:`default_workers`).
             executor_factory: Builds the executor for ``workers``; worker
                 processes by default (tests may pass a thread pool).
+            log_settings: How the worker processes log (default: they
+                keep logging switched off).
         """
         self.jobs = list(jobs)
         self.total = len(self.jobs)
@@ -278,7 +293,7 @@ class SeriesRun:
         # Set by stop(): running matches end after their current turn.
         self._stop_signal = multiprocessing.get_context("spawn").Event()
         self._executor_factory = executor_factory or (
-            lambda count: _process_pool(count, self._stop_signal)
+            lambda count: _process_pool(count, self._stop_signal, log_settings)
         )
         self._executor: Executor | None = None
         self._futures: list[Future[SeriesMatchResult]] = []
