@@ -23,9 +23,10 @@ from arena.gui.formatting import (
 )
 from arena.gui.history_table import short_date
 from arena.gui.play_tab import SEED_DIGITS, parse_seed
-from arena.gui.rounded import RoundedButton
+from arena.gui.rounded import RoundedButton, RoundedPanel
 from arena.gui.table_actions import RowActions
 from arena.gui.theme import (
+    BODY_FONT,
     HEADING_FONT,
     MIDNIGHT,
     SIDE_COLOURS,
@@ -58,6 +59,10 @@ RERUN_SYMBOL: Final = "↻"
 DELETE_SYMBOL: Final = "✕"
 # Series saved before both copies kept the same name.
 SECOND_COPY: Final = " (second)"
+EMPTY_TITLE: Final = "No series shown yet"
+EMPTY_HINT: Final = (
+    "Run a series, or pick one from the history below to see who won."
+)
 
 
 CreateSeries = Callable[[BotSource, BotSource, int, int], SeriesRun]
@@ -211,6 +216,9 @@ class SeriesTab(ttk.Frame):
 
     def show_saved(self, summary: SeriesSummary) -> None:
         """Show a series' result: both cards and the wins between them."""
+        if not self.result_row.winfo_manager():
+            self.empty_note.pack_forget()
+            self.result_row.pack(fill="x")
         first, second = self.result_cards
         first.show(summary.first)
         second.show(summary.second)
@@ -274,9 +282,28 @@ class SeriesTab(ttk.Frame):
         )
 
     def _build_result(self) -> None:
-        """The first bot's card, the wins, the second bot's card."""
-        cards = ttk.Frame(self)
-        cards.pack(fill="x", pady=(10, 0))
+        """The first bot's card, the wins, the second bot's card.
+
+        Until a series is run or picked, a short note stands in their
+        place instead of two empty cards.
+        """
+        area = ttk.Frame(self)
+        area.pack(fill="x", pady=(10, 0))
+        self.empty_note = RoundedPanel(area, fill=MIDNIGHT.surface, padding=20)
+        self.empty_note.pack(fill="x")
+        for text, font_name, colour in (
+            (EMPTY_TITLE, HEADING_FONT, MIDNIGHT.text),
+            (EMPTY_HINT, BODY_FONT, MIDNIGHT.muted),
+        ):
+            tk.Label(
+                self.empty_note.inner,
+                text=text,
+                font=font_name,
+                background=MIDNIGHT.surface,
+                foreground=colour,
+            ).pack(anchor="w")
+        cards = ttk.Frame(area)
+        self.result_row = cards
         self.result_cards = (
             SeriesResultCard(cards, Side.BLUE),
             SeriesResultCard(cards, Side.RED),

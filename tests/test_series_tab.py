@@ -237,6 +237,16 @@ class SeriesTabTest(unittest.TestCase):
                 self.assertEqual(self.created, [])
                 self.assertIn("even number from 10 to 200", self.message())
 
+    def test_empty_page_shows_a_note_instead_of_blank_cards(self) -> None:
+        self.assertNotEqual(self.tab.empty_note.winfo_manager(), "")
+        self.assertEqual(self.tab.result_row.winfo_manager(), "")
+
+    def test_a_shown_series_replaces_the_note(self) -> None:
+        self.set_matches("10")
+        self.tab.start_button.invoke()
+        self.assertEqual(self.tab.empty_note.winfo_manager(), "")
+        self.assertNotEqual(self.tab.result_row.winfo_manager(), "")
+
     def test_same_bot_on_both_sides_is_allowed(self) -> None:
         self.tab.second_combo.set("Hard (built-in)")
         self.set_matches("10")
