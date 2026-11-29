@@ -13,6 +13,15 @@ TOOLTIP_DELAY_MS: Final = 450
 TOOLTIP_GAP: Final = 6
 
 
+def tooltip_left(left: int, width: int, screen_width: int) -> int:
+    """Where a tooltip starts so that it does not leave the screen.
+
+    >>> tooltip_left(1900, 120, 1920), tooltip_left(10, 120, 1920)
+    (1788, 10)
+    """
+    return max(0, min(left, screen_width - width - 2 * TOOLTIP_GAP))
+
+
 class Tooltip:
     """Shows ``text`` under ``widget`` after the mouse rests on it."""
 
@@ -90,6 +99,10 @@ class Tooltip:
         else:
             left = self.widget.winfo_pointerx() + 2 * TOOLTIP_GAP
             top = self.widget.winfo_pointery() + 3 * TOOLTIP_GAP
+        self.window.update_idletasks()
+        left = tooltip_left(
+            left, self.window.winfo_reqwidth(), self.window.winfo_screenwidth()
+        )
         self.window.geometry(f"+{left}+{top}")
         self.window.deiconify()
         self.window.lift()

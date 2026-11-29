@@ -3,6 +3,7 @@
 import tkinter as tk
 import unittest
 
+from applications import wait_for
 from arena.gui.icons import (
     ICON_BOX,
     ICONS,
@@ -12,7 +13,7 @@ from arena.gui.icons import (
     scale_polygon,
 )
 from arena.gui.theme import MIDNIGHT
-from gui_support import hidden_root, item_option
+from gui_support import hidden_root, item_option, run_binding
 
 
 class IconShapeTest(unittest.TestCase):
@@ -91,6 +92,28 @@ class IconButtonTest(unittest.TestCase):
 
     def test_icon_button_has_a_tooltip(self) -> None:
         self.assertEqual(self.button.tip.text, "Play")
+
+    def test_hovering_shows_the_tooltip(self) -> None:
+        # The button's own hover handling must not replace the tooltip's.
+        root = hidden_root(self)
+        run_binding(self.button, "<Enter>")
+        self.assertTrue(
+            wait_for(lambda: self.button.tip.shown, 3, root.update)
+        )
+        run_binding(self.button, "<Leave>")
+        self.assertFalse(self.button.tip.shown)
+
+    def test_hovering_lights_up_the_icon(self) -> None:
+        run_binding(self.button, "<Enter>")
+        shape = self.button.find_withtag("icon")[0]
+        self.assertEqual(
+            item_option(self.button, shape, "fill"), MIDNIGHT.accent_text
+        )
+        run_binding(self.button, "<Leave>")
+        shape = self.button.find_withtag("icon")[0]
+        self.assertEqual(
+            item_option(self.button, shape, "fill"), MIDNIGHT.text
+        )
 
     def test_icon_button_default_background_is_surface(self) -> None:
         self.assertEqual(self.button.cget("background"), MIDNIGHT.surface)

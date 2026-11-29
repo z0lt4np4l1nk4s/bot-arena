@@ -138,6 +138,19 @@ class HistoryTabTest(unittest.TestCase):
         self.tab.hover(row, "seed")
         self.assertFalse(tip.shown)
 
+    def test_hover_runs_after_the_tables_own_handling(self) -> None:
+        tags = list(self.tab.duel_table.bindtags())
+        ours = [tag for tag in tags if tag.startswith("RowActions")]
+        self.assertEqual(len(ours), 1)
+        self.assertGreater(tags.index(ours[0]), tags.index("Treeview"))
+
+    def test_action_columns_are_plain_names(self) -> None:
+        # Tk hands back column names as its own objects; compared with
+        # "delete" they never matched, so the actions ignored the mouse.
+        columns = self.tab.row_actions.columns
+        self.assertIn("delete", columns)
+        self.assertTrue(all(type(name) is str for name in columns))
+
     def test_hand_cursor_over_the_actions(self) -> None:
         row = self.rows()[0]
         self.tab.hover(row, "delete")

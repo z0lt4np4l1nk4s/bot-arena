@@ -23,6 +23,7 @@ from arena.api import (
     Direction,
     OpponentView,
     Position,
+    Side,
     bullet_path,
     distance,
     distances_from,
@@ -46,6 +47,9 @@ class HardBot:
     def __init__(self) -> None:
         """Start with an empty memory of the opponent's positions."""
         self.opponent_trail: deque[Position] = deque(maxlen=TRAIL_LENGTH)
+        # Where Hard stood and where the golden crystal lay when it last
+        # stepped towards it: the same again means it was blocked.
+        self.golden_attempt: tuple[Position, Position] | None = None
 
     def decide(self, state: BotState) -> Action:
         """Shoot, trap or move, in that order of preference."""
@@ -145,9 +149,8 @@ class HardBot:
         if me.carrying_golden:
             return self.step_towards(state, home, "bringing the golden home")
         if state.golden is not None:
-            return self.step_towards(
-                state, state.golden, "racing for the golden"
-            )
+            return self.go_for_golden(state, state.golden)
+        self.golden_attempt = None
         full = me.carrying >= state.rules.carry_capacity
         target = None if full else self.best_crystal(state)
         if target is None:
@@ -159,6 +162,23 @@ class HardBot:
         return self.step_towards(
             state, target, f"best crystal at ({target.x}, {target.y})"
         )
+
+    def go_for_golden(self, state: BotState, golden: Position) -> Action:
+        """Race for the golden crystal, giving way when blocked.
+
+        Two bots that step onto the same cell in the same turn both stay
+        where they are, and would do so for ever. Hard then waits on every
+        other turn (Blue on odd turns, Red on even ones): the other bot
+        gets in, and Hard shoots it to take the crystal back.
+        """
+        attempt = (state.me.position, golden)
+        blocked = self.golden_attempt == attempt
+        self.golden_attempt = attempt
+        blue = state.me.side is Side.BLUE
+        if blocked and (state.turn % 2 == 1) == blue:
+            self.golden_attempt = None
+            return Action.wait("giving way at the golden, ready to shoot")
+        return self.step_towards(state, golden, "racing for the golden")
 
     def best_crystal(self, state: BotState) -> Position | None:
         """Pick the own crystal with the most crystals per step of walking."""

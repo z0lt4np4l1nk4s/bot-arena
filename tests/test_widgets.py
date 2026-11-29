@@ -7,7 +7,7 @@ from applications import wait_for
 from arena.gui.icons import IconName
 from arena.gui.rounded import RoundedPanel
 from arena.gui.theme import MIDNIGHT
-from arena.gui.tooltip import Tooltip
+from arena.gui.tooltip import Tooltip, tooltip_left
 from arena.gui.widgets import (
     AutoScrollbar,
     Card,
@@ -111,6 +111,12 @@ class TooltipTest(unittest.TestCase):
         self.assertEqual(tip.label.cget("text"), "Next turn")
         run_binding(label, "<Leave>")
         self.assertFalse(tip.shown)
+
+
+class TooltipPlaceTest(unittest.TestCase):
+    def test_tooltip_stays_on_the_screen(self) -> None:
+        self.assertEqual(tooltip_left(1900, 120, 1920), 1788)
+        self.assertEqual(tooltip_left(100, 120, 1920), 100)
 
 
 class CardTest(unittest.TestCase):

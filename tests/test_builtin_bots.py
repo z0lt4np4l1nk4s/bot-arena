@@ -5,6 +5,7 @@ The strength tests play 40 full matches and take a few seconds.
 
 import random
 import unittest
+from dataclasses import replace
 
 from arena.bots.builtin.easy import EasyBot
 from arena.bots.builtin.hard import HardBot
@@ -159,6 +160,33 @@ class HardBotTest(unittest.TestCase):
         state = golden_round(picture(EMPTY, ".B.......R", "......G..."))
         action = HardBot().move(view(state))
         self.assertIn("golden", action.message)
+
+    def blocked_at_golden(self, turn: int) -> Action:
+        """Hard tries the golden twice from the same cell (blocked)."""
+        # Blue left of the golden crystal, Red below it: both step onto it
+        # in the same turn and neither gets in.
+        state = golden_round(
+            picture(
+                EMPTY, "....BG....", ".....R....", *[EMPTY] * 6, "....+...."
+            )
+        )
+        state = replace(state, turn=turn)
+        bot = HardBot()
+        bot.move(view(state))
+        return bot.move(view(state))
+
+    def test_hard_gives_way_at_the_golden_on_its_turns(self) -> None:
+        # Two bots that keep stepping onto the same cell block each other
+        # for ever; giving way lets the other in, and then it can be shot.
+        yielding = [self.blocked_at_golden(turn) for turn in (10, 11)]
+        kinds = sorted(action.kind.value for action in yielding)
+        self.assertEqual(kinds, ["move", "wait"])
+
+    def test_hard_shoots_the_golden_carrier_next_to_it(self) -> None:
+        state = golden_round(picture(EMPTY, "....BR....", *[EMPTY] * 7, "+"))
+        state = with_player(state, Side.RED, carrying_golden=True)
+        action = HardBot().decide(view(state))
+        self.assertEqual(action, Action.shoot(Direction.RIGHT, action.message))
 
     def test_hard_brings_golden_home(self) -> None:
         state = golden_round(picture(EMPTY, "...B.....R"))

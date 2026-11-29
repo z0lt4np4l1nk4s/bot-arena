@@ -113,7 +113,8 @@ class Dialog(tk.Toplevel):
         Each is (text, command, kind); the main action comes first.
         """
         row = tk.Frame(self.content, background=MIDNIGHT.background)
-        row.pack(fill="x", pady=(16, 0))
+        # At the bottom of the dialog, whatever its height.
+        row.pack(side="bottom", fill="x", pady=(16, 0))
         made = [
             RoundedButton(row, text, command, kind=kind)
             for text, command, kind in buttons

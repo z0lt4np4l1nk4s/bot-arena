@@ -32,7 +32,13 @@ class RowActions:
         self.actions = actions
         self.tip = Tooltip(table, "", automatic=False)
         table.tag_configure("hover", background=MIDNIGHT.hover)
-        table.bind("<Motion>", self._on_motion, add="+")
+        # After the Treeview's own Motion handling, which resets the
+        # cursor; a tag of our own after the class tag runs later.
+        tag = f"RowActions{id(self)}"
+        tags = list(table.bindtags())
+        tags.insert(tags.index("Treeview") + 1, tag)
+        table.bindtags(tuple(tags))
+        table.bind_class(tag, "<Motion>", self._on_motion)
         table.bind("<Leave>", lambda _event: self.hover("", ""), add="+")
         table.bind("<ButtonRelease-1>", self._on_click, add="+")
 
@@ -57,14 +63,23 @@ class RowActions:
         if action is not None and item:
             action[1](item)
 
+    @property
+    def columns(self) -> list[str]:
+        """The table's column names as plain strings.
+
+        Tk hands them back as its own objects, which never equal a
+        string such as ``"delete"``.
+        """
+        return [str(name) for name in self.table["columns"]]
+
     def _column_at(self, x: int) -> str:
         """The name of the column under ``x``."""
         number = self.table.identify_column(x)
-        columns = list(self.table["columns"])
+        columns = self.columns
         index = int(number[1:]) - 1 if number.startswith("#") else -1
         return columns[index] if 0 <= index < len(columns) else ""
 
-    def _on_motion(self, event: "tk.Event[ttk.Treeview]") -> None:
+    def _on_motion(self, event: "tk.Event[tk.Misc]") -> None:
         """The mouse moved over the table."""
         item = self.table.identify_row(event.y)
         self.hover(item, self._column_at(event.x) if item else "")

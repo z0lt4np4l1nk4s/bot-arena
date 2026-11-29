@@ -22,6 +22,7 @@ NORMAL_BACKGROUND: Final = MIDNIGHT.surface
 HOVER_BACKGROUND: Final = MIDNIGHT.border
 PRESSED_BACKGROUND: Final = MIDNIGHT.accent_background
 ICON_COLOUR: Final = MIDNIGHT.text
+HOVER_ICON_COLOUR: Final = MIDNIGHT.accent_text
 DISABLED_COLOUR: Final = MIDNIGHT.disabled
 
 
@@ -238,16 +239,13 @@ class IconButton(tk.Canvas):
         self.icon = icon
         self.command = command
         self.tooltip = tooltip
-        self.tip = Tooltip(self, tooltip)
         self.enabled = True
+        self._hovered = False
         self._size = BUTTON_SIZE
-        self.bind(
-            "<Enter>", lambda _event: self._set_background(HOVER_BACKGROUND)
-        )
-        self.bind(
-            "<Leave>",
-            lambda _event: self._set_background(self._normal_background),
-        )
+        self.bind("<Enter>", lambda _event: self._set_hover(True))
+        self.bind("<Leave>", lambda _event: self._set_hover(False))
+        # Made after the button's own bindings, which would replace its.
+        self.tip = Tooltip(self, tooltip)
         self.bind("<ButtonPress-1>", lambda _event: self._press())
         self.bind("<ButtonRelease-1>", self._release)
         self._draw()
@@ -279,9 +277,20 @@ class IconButton(tk.Canvas):
         self.delete("icon")
         # A small margin keeps the icon off the edges of the button.
         inner = self._size - 8
-        colour = ICON_COLOUR if self.enabled else DISABLED_COLOUR
+        if not self.enabled:
+            colour = DISABLED_COLOUR
+        else:
+            colour = HOVER_ICON_COLOUR if self._hovered else ICON_COLOUR
         draw_icon(self, self.icon, inner, colour)
         self.move("icon", 4, 4)
+
+    def _set_hover(self, hovered: bool) -> None:
+        """Light up the button and its icon while the mouse is on it."""
+        self._hovered = hovered and self.enabled
+        self._set_background(
+            HOVER_BACKGROUND if hovered else self._normal_background
+        )
+        self._draw()
 
     def _set_background(self, colour: str) -> None:
         """Change the background if the button is enabled."""

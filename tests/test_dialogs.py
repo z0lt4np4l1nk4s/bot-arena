@@ -113,6 +113,10 @@ class ConfirmDialogTest(unittest.TestCase):
         run_binding(self.dialog, "<Return>")
         self.assertIs(self.dialog.result, True)
 
+    def test_buttons_sit_at_the_bottom(self) -> None:
+        row = self.dialog.nametowidget(self.dialog.buttons[0].winfo_parent())
+        self.assertEqual(row.pack_info()["side"], "bottom")
+
     def test_cancel_gives_none(self) -> None:
         self.dialog.cancel()
         self.assertIsNone(self.dialog.result)
