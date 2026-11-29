@@ -44,6 +44,8 @@ POLL_MS: Final = 50
 CLOSE_POLL_MS: Final = 100
 CLOSE_WAIT_SECONDS: Final = 10.0
 TITLE: Final = "Bot Arena"
+# Sent to a page when another page takes its place.
+PAGE_HIDDEN: Final = "<<PageHidden>>"
 MINIMUM_SIZE: Final = (1100, 700)
 # The share of the screen the window takes when it opens.
 STARTING_SHARE: Final = 0.85
@@ -203,6 +205,8 @@ class MainWindow:
         # never moves the keyboard focus into a page that is not shown.
         if self._shown is not tab:
             self._shown.grid_remove()
+            # Pages close their own floating windows (suggestions).
+            self._shown.event_generate(PAGE_HIDDEN)
         tab.grid(row=0, column=0, sticky="nsew")
         self._shown = tab
         self.menu.select(key)

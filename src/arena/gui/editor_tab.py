@@ -216,6 +216,11 @@ class EditorTab(ttk.Frame):
         right.columnconfigure(0, weight=1)
         self._build_header(right)
         self.editor = CodeEditor(right, self._update_title)
+        # Sent by the window when another page is shown.
+        self.bind(
+            "<<PageHidden>>",
+            lambda _event: self.editor.completion_popup.close(),
+        )
         self.editor.grid(row=1, column=0, sticky="nsew")
         self.editor.text_widget.bind("<Control-s>", self._on_control_s)
         # Over the code, so it never hides Save, Check or Tidy.

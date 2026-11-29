@@ -213,6 +213,19 @@ class MainWindowTest(unittest.TestCase):
         window.editor_tab.help_button.invoke()
         self.assertEqual(window.current_tab, str(window.guide_page))
 
+    def test_leaving_the_editor_closes_its_suggestions(self) -> None:
+        # The suggestion list is a window of its own; left open, it would
+        # float over the next page.
+        window = self.open_window()
+        window.show_tab(window.editor_tab)
+        editor = window.editor_tab.editor
+        editor.text_widget.insert("end", "\nAct")
+        editor.text_widget.mark_set("insert", "end-1c")
+        editor.show_completions()
+        self.assertTrue(editor.completion_popup.is_open)
+        window.show_tab(window.viewer)
+        self.assertFalse(editor.completion_popup.is_open)
+
     def test_no_ttk_buttons_left_on_pages(self) -> None:
         window = self.open_window()
         pages = (
