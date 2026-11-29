@@ -440,7 +440,16 @@ class SeriesTab(ttk.Frame):
         )
 
     def rerun(self, summary: SeriesSummary) -> None:
-        """Play a saved series again: same bots, matches and seed."""
+        """Play a saved series again: same bots, matches and seed.
+
+        Only one series runs at a time; while one does, nothing changes.
+        """
+        if self._run is not None:
+            self._show_message(
+                "A series is already running; wait for it or stop it.",
+                "Error.TLabel",
+            )
+            return
         by_name = {
             source.name: label for label, source in self._sources.items()
         }

@@ -175,6 +175,15 @@ class SeriesTabTest(unittest.TestCase):
         self.assertEqual(self.created, [("Hard", "Medium", 12, 77)])
         self.assertTrue(self.run_to_the_end())
 
+    def test_rerun_waits_until_the_running_series_ends(self) -> None:
+        self.set_matches("10")
+        self.tab.start_button.invoke()
+        seed = self.tab.seed_entry.get()
+        self.tab.row_actions.act(self.saved_row(), "rerun")
+        self.assertEqual(len(self.created), 1)
+        self.assertEqual(self.tab.seed_entry.get(), seed)
+        self.assertIn("already running", self.message())
+
     def test_rerun_of_a_bot_that_is_gone_says_so(self) -> None:
         gone = dataclasses.replace(
             SUMMARY, first=dataclasses.replace(SUMMARY.first, name="ghost")
