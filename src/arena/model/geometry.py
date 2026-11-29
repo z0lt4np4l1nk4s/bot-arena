@@ -42,6 +42,10 @@ class Direction(Enum):
 class Position:
     """An immutable cell coordinate on the grid.
 
+    Attributes:
+        x: The column, from 0 on the left.
+        y: The row, from 0 at the top.
+
     >>> Position(2, 3).moved(Direction.RIGHT)
     Position(x=3, y=3)
     """

@@ -181,8 +181,19 @@ class MainWindowTest(unittest.TestCase):
         window = self.open_window()
         self.assertEqual(
             window.tab_titles,
-            ["Play", "Viewer", "Editor", "History", "Series"],
+            ["Play", "Viewer", "Editor", "History", "Series", "Guide"],
         )
+
+    def test_guide_is_the_sixth_page(self) -> None:
+        window = self.open_window()
+        run_binding(window.window, "<Control-Key-6>")
+        self.assertEqual(window.current_tab, str(window.guide_page))
+
+    def test_editor_help_opens_the_guide(self) -> None:
+        window = self.open_window()
+        window.show_tab(window.editor_tab)
+        window.editor_tab.help_button.invoke()
+        self.assertEqual(window.current_tab, str(window.guide_page))
 
     def test_no_ttk_buttons_left_on_pages(self) -> None:
         window = self.open_window()

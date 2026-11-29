@@ -20,6 +20,7 @@ from arena.bots.source import BotSource
 from arena.gui.dialogs import show_error
 from arena.gui.editor_tab import EditorTab
 from arena.gui.formatting import result_text
+from arena.gui.guide_page import GuidePage
 from arena.gui.history_tab import HistoryTab
 from arena.gui.icons import IconName
 from arena.gui.match_session import MatchSession, find_saved_match_id
@@ -54,6 +55,7 @@ PAGES: Final = (
     ("editor", "Editor", IconName.EDITOR),
     ("history", "History", IconName.HISTORY),
     ("series", "Series", IconName.SERIES),
+    ("guide", "Guide", IconName.GUIDE),
 )
 
 
@@ -126,8 +128,7 @@ class MainWindow:
             application.library,
             self._check_bot,
             self.play_tab.refresh_bots,
-            # The guide page arrives with its own task; nothing to open yet.
-            lambda: None,
+            lambda: self.menu.invoke("guide"),
         )
         self.series_tab = SeriesTab(
             self.content,
@@ -135,6 +136,7 @@ class MainWindow:
             application.create_series,
             application.repository,
         )
+        self.guide_page = GuidePage(self.content)
         self._shown: tk.Widget = self.play_tab
         self._add_pages()
         window.protocol("WM_DELETE_WINDOW", self.close)
@@ -197,6 +199,7 @@ class MainWindow:
             "editor": self.editor_tab,
             "history": self.history_tab,
             "series": self.series_tab,
+            "guide": self.guide_page,
         }
         self._pages = pages
         self._keys = {str(page): key for key, page in pages.items()}

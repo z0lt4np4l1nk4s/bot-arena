@@ -23,7 +23,13 @@ class ModeKind(Enum):
 
 @dataclass(frozen=True)
 class GameMap:
-    """The fixed part of a match: grid size, walls and bases."""
+    """The fixed part of a match: grid size, walls and bases.
+
+    Attributes:
+        size: The number of cells on each side of the square grid.
+        walls: The cells nobody can enter or shoot through.
+        bases: The base cell of each side, where crystals are delivered.
+    """
 
     size: int
     walls: frozenset[Position]
@@ -55,7 +61,13 @@ class GameMap:
 
 @dataclass(frozen=True)
 class Trap:
-    """A hidden trap placed by ``owner``."""
+    """A hidden trap placed by ``owner``.
+
+    Attributes:
+        owner: The side that placed the trap; it does not affect them.
+        position: The cell of the trap.
+        turns_left: Turns until the trap goes back to its owner.
+    """
 
     owner: Side
     position: Position
@@ -64,7 +76,22 @@ class Trap:
 
 @dataclass(frozen=True)
 class PlayerState:
-    """Everything the engine knows about one bot."""
+    """Everything the engine knows about one bot.
+
+    Attributes:
+        side: Blue or Red.
+        position: The cell the bot stands on.
+        carrying: Own crystals the bot carries (up to the carry capacity).
+        delivered: Own crystals already brought to the base.
+        shoot_cooldown: Turns until the bot may shoot again (0 = ready).
+        stunned_turns: Turns the bot still skips after being hit.
+        trapped_turns: Turns the bot is still stuck in a trap.
+        free_traps: Traps the bot can still place.
+        trap_cooldown: Turns until the bot may place another trap.
+        last_delivery_turn: The turn of the last delivery, if any.
+        carrying_golden: Whether the bot carries the golden crystal.
+        delivered_golden: Whether the bot delivered the golden crystal.
+    """
 
     side: Side
     position: Position
@@ -88,7 +115,18 @@ class PlayerState:
 
 @dataclass(frozen=True)
 class OpponentView:
-    """What a bot may know about its opponent: no trap information."""
+    """What a bot may know about its opponent: no trap information.
+
+    Attributes:
+        side: Blue or Red.
+        position: The cell the opponent stands on.
+        carrying: Crystals the opponent carries.
+        delivered: Crystals the opponent has delivered.
+        shoot_cooldown: Turns until the opponent may shoot again.
+        stunned_turns: Turns the opponent still skips after being hit.
+        trapped_turns: Turns the opponent is still stuck in a trap.
+        carrying_golden: Whether the opponent carries the golden crystal.
+    """
 
     side: Side
     position: Position
@@ -127,7 +165,15 @@ class EventKind(Enum):
 
 @dataclass(frozen=True)
 class Event:
-    """One event of a turn; ``side`` is the bot it happened to."""
+    """One event of a turn; ``side`` is the bot it happened to.
+
+    Attributes:
+        kind: What happened (see ``EventKind``).
+        side: The bot it happened to.
+        position: Where it happened.
+        amount: How many crystals it was about, when that matters.
+        reason: Why an action was refused, for a refused action.
+    """
 
     kind: EventKind
     side: Side
@@ -194,7 +240,22 @@ class GameState:
 
 @dataclass(frozen=True)
 class BotState:
-    """What one bot sees when it decides its action."""
+    """What one bot sees when it decides its action.
+
+    Attributes:
+        turn: The number of the turn being decided (from 1).
+        max_turns: The last turn of the match.
+        mode: Duel or solo.
+        map: The grid, its walls and both bases.
+        crystals: The bot's own crystals on the ground, with their count.
+        opponent_crystals: The opponent's crystals on the ground.
+        golden: Where the golden crystal lies, or ``None``.
+        me: The bot itself.
+        my_traps: The bot's own traps that are still set.
+        opponent: The opponent, or ``None`` in solo.
+        events: What happened in the last turn.
+        rules: Every number of the game (limits, ranges, cooldowns).
+    """
 
     turn: int
     max_turns: int
