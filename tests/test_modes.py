@@ -40,8 +40,8 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(state.player(Side.RED).position, Position(19, 19))
         self.assertEqual(state.player(Side.RED).free_traps, 3)
         self.assertEqual((state.turn, state.max_turns), (0, 500))
-        self.assertEqual(state.crystals_left(Side.BLUE), 8)
-        self.assertEqual(state.crystals_left(Side.RED), 8)
+        self.assertEqual(state.crystals_left(Side.BLUE), 9)
+        self.assertEqual(state.crystals_left(Side.RED), 9)
         self.assertIsNone(state.golden)
 
     def test_solo_setup(self) -> None:
@@ -49,7 +49,7 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(state.mode, ModeKind.SOLO)
         self.assertEqual(set(state.players), {Side.BLUE})
         self.assertEqual(state.max_turns, 300)
-        self.assertEqual(state.crystals_left(Side.BLUE), 8)
+        self.assertEqual(state.crystals_left(Side.BLUE), 9)
 
     def test_same_seed_same_start(self) -> None:
         self.assertEqual(Duel().setup_map(9), Duel().setup_map(9))
@@ -96,7 +96,7 @@ class BotViewTest(unittest.TestCase):
         state = duel.setup_map(1)
         view = duel.state_for_bot(state, Side.BLUE)
         view.crystals.clear()  # type: ignore[attr-defined]
-        self.assertEqual(state.crystals_left(Side.BLUE), 8)
+        self.assertEqual(state.crystals_left(Side.BLUE), 9)
 
     def test_solo_bot_has_no_opponent(self) -> None:
         solo = Solo()

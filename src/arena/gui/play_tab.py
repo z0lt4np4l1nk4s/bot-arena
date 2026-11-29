@@ -17,6 +17,7 @@ from arena.gui.rounded import RoundedButton
 from arena.gui.theme import MIDNIGHT
 from arena.gui.widgets import Card, SegmentedSwitch, accept_only_digits
 from arena.model.state import ModeKind
+from arena.rules import DEFAULT_RULES
 from arena.storage.records import SoloRecord
 
 LARGEST_SEED: Final = 2**63 - 1
@@ -26,7 +27,10 @@ DEFAULT_BLUE: Final = "Medium (built-in)"
 DEFAULT_RED: Final = "Easy (built-in)"
 DUEL: Final = "Duel"
 SOLO: Final = "Solo"
-SOLO_GOAL: Final = "Collect all 8 crystals as fast as possible."
+SOLO_GOAL: Final = (
+    f"Collect all {DEFAULT_RULES.crystals_per_bot} crystals as fast as "
+    "possible."
+)
 COMBO_WIDTH: Final = 28
 
 StartCallback = Callable[[ModeKind, BotSource, BotSource | None, int], None]

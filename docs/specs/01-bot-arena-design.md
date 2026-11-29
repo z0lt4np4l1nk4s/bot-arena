@@ -69,7 +69,7 @@ The application ships with **3 built-in bots** (Easy, Medium, Hard). They are bo
 - The map is generated **randomly from a seed** (an integer). The same seed always gives the same map.
 - **Fairness:** the map is **180° rotationally symmetric**, i.e. cell `(x, y)` corresponds to cell `(19-x, 19-y)`. Every wall has its pair, and every **Blue crystal has a Red partner** on the rotated cell. Since the grid size is even, no cell maps onto itself.
 - About **15% of the cells are walls**. The generator keeps each base and its neighbouring cells free.
-- **Every bot has 8 crystals of its own colour** (Blue and Red), spread over the **whole map**: half of each bot's crystals (rounded up) lie on its own half of the map (closer to its own base by walking distance), the rest on the opponent's half. No crystal lies on a base or on a cell at the same walking distance from both bases. **A bot can pick up only crystals of its own colour**; crystals of both colours may lie on the same cell.
+- **Every bot has 9 crystals of its own colour** (Blue and Red), spread over the **whole map**, so with a carrying capacity of 3 it fills up exactly three times: half of each bot's crystals rounded up (5) lie on its own half of the map (closer to its own base by walking distance), the rest (4) on the opponent's half. No crystal lies on a base or on a cell at the same walking distance from both bases. **A bot can pick up only crystals of its own colour**; crystals of both colours may lie on the same cell.
 - The generator **verifies** (BFS) that every crystal is reachable from both bases. If not, it generates again, deterministically from the same seed.
 
 ### 4.2 Turn flow
@@ -113,10 +113,10 @@ Every action can carry an optional **message** (a string, e.g. `"going for cryst
 - When the opponent steps on a trap, it is stuck for 3 turns (cannot do anything) and the trap disappears. The trap returns to its owner when its 25 turns from placement run out, the same as if it had not been triggered. Both bots see that the trigger happened through the `events` field of the state (see 6.2).
 
 ### 4.6 End of match
-- **Duel:** the **first bot to deliver all 8 of its crystals wins** at once.
+- **Duel:** the **first bot to deliver all 9 of its crystals wins** at once.
 - **Golden crystal:** if both bots deliver their last crystal **in the same turn**, a **golden crystal** appears at the end of that turn on a free cell (not a wall, a base or a bot) at the **same walking distance from both bases**; of those, the one nearest the centre of the map, then the top-most, then the left-most. **Either bot may pick it up** (it does not count towards the carrying limit), a hit drops it on the nearest free cell, and **whoever delivers it to its own base wins**.
 - **Turn limit:** a duel ends after **500 turns** at the latest. If nobody has won by then, the bot with more delivered crystals wins; if they are equal, the bot that delivered its **last crystal in an earlier turn** wins; if that is equal too (the same turn, or nothing delivered), it is a draw.
-- **Solo:** one bot on the same kind of map (Blue base), **with no opponent, shooting or traps**. The map has only **Blue's 8 crystals**, placed as in a duel (half on each half of the map). The goal is to deliver all 8 in as few turns as possible, at most **300**. The result is the number of turns, or "did not finish" together with the number of delivered crystals. For every seed the **best result (record)** is kept, along with which bot set it.
+- **Solo:** one bot on the same kind of map (Blue base), **with no opponent, shooting or traps**. The map has only **Blue's 9 crystals**, placed as in a duel (5 on its own half, 4 on the other). The goal is to deliver all 9 in as few turns as possible, at most **300**. The result is the number of turns, or "did not finish" together with the number of delivered crystals. For every seed the **best result (record)** is kept, along with which bot set it.
 
 ### 4.7 A bot that is late or crashes
 - The limit is **100 ms per turn**. If the bot does not answer in time or raises an exception, the turn counts as `wait()`. The log records "timed out" or the error text with the **line number**.
@@ -126,7 +126,7 @@ Every action can carry an optional **message** (a string, e.g. `"going for cryst
 
 **Minor rules:** if a bot is stunned and trapped at the same time, the longer of the two durations applies (they do not add up). The shooting cooldown and trap durations keep counting down while the bot is stunned or trapped.
 
-All numbers (20×20, 15%, 8 crystals per bot, carrying capacity 3, range 5, cooldown 5, stun 2, traps 3 / duration 25 / cooldown 8 / minimum distance 2 / stuck 3, 500, 300, 100 ms) are kept in **one place** as the rules configuration (see 7.6), so they are easy to change.
+All numbers (20×20, 15%, 9 crystals per bot, carrying capacity 3, range 5, cooldown 5, stun 2, traps 3 / duration 25 / cooldown 8 / minimum distance 2 / stuck 3, 500, 300, 100 ms) are kept in **one place** as the rules configuration (see 7.6), so they are easy to change.
 
 ---
 
@@ -141,7 +141,7 @@ The main window has a **side menu** on the left (Play, Viewer, Editor, History, 
 - The **Start match** / **Start run** button is disabled while the previous match is running; a **Stop** button is shown only then. The match runs in the background and the view switches immediately to the *Viewer*, which shows turns as they arrive.
 
 ### 5.2 Match Viewer
-- **Top:** a scoreboard like a sports match: Blue's card on the left (name, delivered x/8, carrying, `+ golden`, shooting cooldown, remaining traps), the score in the middle (`6 : 5`) with mode, seed and "golden crystal in play" under it, Red's card on the right. In solo only Blue's card is shown.
+- **Top:** a scoreboard like a sports match: Blue's card on the left (name, delivered x/9, carrying, `+ golden`, shooting cooldown, remaining traps), the score in the middle (`6 : 5`) with mode, seed and "golden crystal in play" under it, Red's card on the right. In solo only Blue's card is shown.
 - **Middle:** a Canvas with the map, as large as the space allows. Walls, bases, crystals in their owner's colour (a count if there are several on a cell; two smaller ones side by side when both colours share a cell), the golden crystal (larger, gold), both bots (colour and number of carried crystals, a marker when stunned or trapped) and the bullet line in a turn where a shot was fired. Traps are shown **for both bots, marked with their owner**, because this is the analyst's view, not the bot's.
 - **Below the map:** a playback bar with icon buttons first, previous, play/pause, next, last (vector icons drawn in code, so no image files or symbol fonts are needed), a label "Turn 47 / 500", a slider to jump to a turn, a slider for playback speed, the sound button and the **Log** button.
 - **Animations and sound:** when the viewer moves one turn forward (playing, live or the next button), shots (a bullet flying), placed traps (a ring shrinking onto the cell), hits (a flash), triggered traps (a snap) and deliveries (the base pulsing) are animated and get a short sound. The sounds are synthesised in code; a button mutes them, and without a way to play sound the viewer is simply silent. Jumping or rewinding shows the new turn at once.
@@ -165,7 +165,7 @@ The main window has a **side menu** on the left (Play, Viewer, Editor, History, 
 ### 5.4 History
 - A **Duel / Solo** switch chooses the view; each view is a table (`ttk.Treeview`) sorted by clicking a header and filtered by bot and by date (any time, today, last 7 or 30 days).
 - **Duel:** date, Blue, Red, result, turns, seed; each row in the winner's colour (grey for a draw).
-- **Solo:** date, bot, turns (or "did not finish, 5 / 8"), seed, and "★ record" on the run that holds its seed's record.
+- **Solo:** date, bot, turns (or "did not finish, 5 / 9"), seed, and "★ record" on the run that holds its seed's record.
 - Each row ends with **▶** (open in the *Viewer*) and **✕** (delete, after asking); double-clicking a row opens it too.
 
 ### 5.5 Series

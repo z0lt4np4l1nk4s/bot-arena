@@ -25,7 +25,7 @@ class ScoreboardTest(unittest.TestCase):
             with self.subTest(side=side):
                 self.assertNotEqual(self.board.cards[side].winfo_manager(), "")
                 self.assertEqual(self.text(side, "name_label"), NAMES[side])
-                self.assertEqual(self.text(side, "delivered_label"), "0 / 8")
+                self.assertEqual(self.text(side, "delivered_label"), "0 / 9")
                 self.assertIn("carrying 0/3", self.text(side, "status_label"))
         self.assertEqual(self.board.score_label.cget("text"), "0 : 0")
         self.assertEqual(self.board.info_label.cget("text"), "Duel · seed 1")

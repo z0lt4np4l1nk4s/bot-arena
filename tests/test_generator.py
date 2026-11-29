@@ -64,7 +64,7 @@ class GenerateTest(unittest.TestCase):
         game_map, crystals = generate(7, RULES)
         self.assertEqual(len(game_map.walls), 60)  # 15 % of 400 cells
         for side in Side:
-            self.assertEqual(sum(crystals[side].values()), 8)
+            self.assertEqual(sum(crystals[side].values()), 9)
             self.assertEqual(set(crystals[side].values()), {1})
 
     def test_colours_never_share_a_cell(self) -> None:
@@ -86,7 +86,8 @@ class GenerateTest(unittest.TestCase):
                     if on_own_half(cell, side, walking)
                 ]
                 with self.subTest(seed=seed, side=side):
-                    self.assertEqual(len(own), 4)
+                    # Nine crystals: five on the own half, four across.
+                    self.assertEqual(len(own), 5)
 
     def test_odd_count_puts_more_on_the_own_half(self) -> None:
         game_map, crystals = generate(3, Rules(crystals_per_bot=5))
@@ -201,7 +202,7 @@ class ManySeedsTest(unittest.TestCase):
                     for c in crystals[Side.BLUE]
                     if on_own_half(c, Side.BLUE, walking)
                 ]
-                self.assertEqual(len(own), 4)
+                self.assertEqual(len(own), 5)
                 self.assertEqual(
                     walking[Side.BLUE][cell], walking[Side.RED][cell]
                 )

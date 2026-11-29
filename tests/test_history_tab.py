@@ -92,7 +92,7 @@ class HistoryTabTest(unittest.TestCase):
         self.assertEqual(self.tab.duel_table.master.winfo_manager(), "")
         self.assertEqual(self.column("seed"), ["12", "11"])
         self.assertEqual(self.column("record"), ["", "★ record"])
-        self.assertEqual(self.column("turns"), ["did not finish, 5 / 8", "10"])
+        self.assertEqual(self.column("turns"), ["did not finish, 5 / 9", "10"])
 
     def test_bot_filter_lists_every_bot(self) -> None:
         values = list(self.tab.bot_combo.cget("values"))

@@ -94,15 +94,15 @@ The menu title for the Match Viewer is "Viewer".
 **Play.**
 - Title "Start a match", then a Duel/Solo segmented switch.
 - **Duel:** two cards side by side with "vs" between them: "Blue bot" (blue stripe) and "Red bot" (red stripe), each with a bot drop-down.
-- **Solo:** one card "Bot" (accent stripe) with one drop-down and a muted line under it: "Collect all 8 crystals as fast as possible." and, if the seed has a record, "Best on this seed: N turns (Bot)." It updates when the seed changes.
+- **Solo:** one card "Bot" (accent stripe) with one drop-down and a muted line under it: "Collect all 9 crystals as fast as possible." (the number comes from the rules) and, if the seed has a record, "Best on this seed: N turns (Bot)." It updates when the seed changes.
 - Below the cards: Seed field and a "Random" ghost button.
 - Then the primary button: "Start match" in Duel, "Start run" in Solo. A Stop ghost button is visible only while a match runs.
 - A message line for info and errors.
 - Which bot was chosen in Duel is kept when switching to Solo and back (the Solo bot = the Blue choice).
 
 **Match Viewer (layout B).**
-- **Scoreboard across the top:** a Blue card on the left (name, delivered x/8, carrying, + golden, shot ready/cooldown, traps), the score in the middle in large accent text (`6 : 5`), and the Red card on the right, mirrored. Below or beside it: mode, seed, and "golden crystal in play" when it is.
-  - **Solo:** one card with the bot and "Delivered x of 8", and the turn counter.
+- **Scoreboard across the top:** a Blue card on the left (name, delivered x/9, carrying, + golden, shot ready/cooldown, traps), the score in the middle in large accent text (`6 : 5`), and the Red card on the right, mirrored. Below or beside it: mode, seed, and "golden crystal in play" when it is.
+  - **Solo:** one card with the bot and "Delivered x of 9", and the turn counter.
 - **Map:** in the middle, as large as the space allows, square, centred.
 - **Playback bar** along the bottom:
   - icons first, previous, play/pause, next and last;
@@ -120,7 +120,7 @@ The menu title for the Match Viewer is "Viewer".
 - At the top: a Duel/Solo segmented switch on the left. On the right: a bot filter drop-down ("All bots" and every bot), "Open" and "Delete".
 - **Duel view:** columns Date, Blue, Red, Result, Turns, Seed.
   - Treeview can colour only whole rows, not cells or pills, so the **whole row takes the winner's light colour**: Blue win in blue light, Red win in red light, draw in muted. The result text itself stays as today ("Blue wins 8:3", "Draw 6:6"). (Design call; the mockup's pills and per-cell colours are not possible in Treeview.)
-- **Solo view:** columns Date, Bot, Turns (or "did not finish, 5 / 8"), Seed, and a "★ record" mark on the run that holds the record for its seed.
+- **Solo view:** columns Date, Bot, Turns (or "did not finish, 5 / 9"), Seed, and a "★ record" mark on the run that holds the record for its seed.
   - The separate "Solo records" table is removed. Its information is the star.
 - Sorting by clicking a header, double-click to open, and deleting the selected match keep working in both views (Open and Delete are in both). There is no new "delete all".
 - The date is shown shorter ("28.11. 22:48"; the year only when it is not the current year). That is the builder's call.

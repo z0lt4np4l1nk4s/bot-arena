@@ -114,8 +114,8 @@ def score_text(state: GameState) -> str:
         state: The state to describe.
 
     Returns:
-        ``"Blue 3/8 : 5/8 Red"`` in a duel (with ``" · golden crystal"``
-        while it is in play), ``"Delivered 3 of 8"`` in solo.
+        ``"Blue 3/9 : 5/9 Red"`` in a duel (with ``" · golden crystal"``
+        while it is in play), ``"Delivered 3 of 9"`` in solo.
     """
 
     def progress(side: Side) -> tuple[int, int]:
@@ -141,7 +141,7 @@ def centre_score(state: GameState) -> str:
 
 
 def delivered_text(state: GameState, side: Side) -> str:
-    """Delivered crystals out of the bot's crystals, e.g. ``"6 / 8"``."""
+    """Delivered crystals out of the bot's crystals, e.g. ``"6 / 9"``."""
     delivered = state.player(side).delivered
     return f"{delivered} / {delivered + state.crystals_left(side)}"
 
