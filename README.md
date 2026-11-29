@@ -65,7 +65,7 @@ python src/main.py play Medium --solo               # a solo run
 python src/main.py --help                           # all options
 ```
 
-Options: `--database PATH` (default `arena.db`), `--log-file PATH` (default `arena.log`), `--log-level debug|info|warning|error`.
+`gui` (the default) opens the window and `play` plays in the terminal. Options: `--database PATH` (default `arena.db`), `--log-file PATH` (default `arena.log`), `--log-level debug|info|warning|error`.
 
 The history is kept in `arena.db`, your bots in the folder `user_bots/` (one `.py` file per bot) and the log in `arena.log`. All of them are next to `src/`.
 
@@ -81,7 +81,7 @@ The history is kept in `arena.db`, your bots in the folder `user_bots/` (one `.p
 | Winning | the first bot to deliver all of its crystals wins |
 | Golden crystal | if both deliver their last crystal in the same turn, a golden crystal appears at the same distance from both bases, and whoever brings it home wins |
 | Shooting | a straight line up to 5 cells, stopped by walls; a hit stuns the other bot for 2 turns and drops what it carries; then 5 turns of cooldown |
-| Traps | 3 per bot, hidden from the opponent; a trap holds the opponent for 3 turns |
+| Traps | 3 per bot, placed anywhere at least 2 cells from the opponent and hidden from it; a trap holds the opponent for 3 turns, lasts 25 turns, then returns to its owner; 8 turns between two traps |
 | Time | 100 ms per turn; a late answer or an exception counts as waiting, and the log shows why |
 | Length | a duel ends after 500 turns at the latest, a solo run after 300 |
 
@@ -127,11 +127,41 @@ In the app, open **Editor → + New bot** and choose a template. Write `decide`,
 
 ## Screens
 
-| | |
-|---|---|
-| ![Play page](docs/images/play.png) **Play**: choose the mode, the bots and the map seed | ![Viewer](docs/images/viewer.png) **Viewer**: the map, the score, the playback controls and the turn log |
-| ![Editor](docs/images/editor.png) **Editor**: bot list, code editor with highlighting, Check and Tidy | ![History](docs/images/history.png) **History**: saved matches, filters and row actions |
-| ![Series](docs/images/series.png) **Series**: many matches in parallel and the statistics | ![Guide](docs/images/guide.png) **Guide**: how to write a bot, generated from the API |
+### Viewer
+
+The map, the score of both bots, the playback controls and the turn log, with each bot's action and message under every turn.
+
+![Viewer](docs/images/viewer.png)
+
+### Editor
+
+The bot list with search, the code editor with highlighting, Check and Tidy.
+
+![Editor](docs/images/editor.png)
+
+### Play
+
+Choose duel or solo, the bots and the map seed.
+
+![Play page](docs/images/play.png)
+
+### History
+
+Every saved match, with filters by bot and day, and actions to open ▶, play again ↻ or delete ✕.
+
+![History](docs/images/history.png)
+
+### Series
+
+Many matches between the same two bots, played in parallel, with the statistics of both bots.
+
+![Series](docs/images/series.png)
+
+### Guide
+
+How to write a bot, generated from the bot API, with search.
+
+![Guide](docs/images/guide.png)
 
 ## Project structure
 
@@ -158,8 +188,16 @@ Dependencies point one way: `gui → runtime/storage → engine → model`. The 
 
 ## Tests and quality checks
 
+The tests import the `arena` package from `src/`, so put `src` on the import path first:
+
 ```bash
-python -m unittest discover -s tests     # 977 unit tests + all doctests
+set PYTHONPATH=src                       # Windows (cmd)
+$env:PYTHONPATH = "src"                  # Windows (PowerShell)
+export PYTHONPATH=src                    # Linux / macOS
+```
+
+```bash
+python -m unittest discover -s tests     # 912 unit tests + 68 doctests (980 in total)
 ruff check .                             # lint (PEP 8, naming, docstrings, bugs)
 ruff format --check .                    # formatting
 pycodestyle src tests                    # PEP 8
@@ -174,11 +212,11 @@ All checks pass with no errors. The VS Code type checker (Pylance, level `standa
 |---|---|
 | **PEP 8** | Every file is formatted by ruff and checked by ruff and pycodestyle (line length 79; settings in `pyproject.toml`, `setup.cfg`). Names are full words. |
 | **PEP 484 / 526** | Every function and variable is annotated, and `mypy --strict` reports no errors. Uses `Final`, `ClassVar`, `Literal`, `TypeVar`, `ParamSpec`, generic `Protocol` (`utilities/decorators.py`), `@overload` on a descriptor (`rules.py: Bounded.__get__`), `TypeGuard` (`bots/loader.py: _looks_like_bot`). |
-| **Decorators** | `utilities/decorators.py`: `memoize` (path search cache, `api.py`), `measure_time` (bot thinking time, `runtime/clients.py`, `runtime/bot_process.py`), parameterized `log_exceptions` (`runtime/bot_process.py`, `runtime/series.py: play_series_match`, `runtime/bot_check.py: check_bot_text`, `storage/storage_observer.py`). Class decorator `register_builtin` (`bots/registry.py`). `@contextmanager` (`storage/sqlite_repository.py`). Plus `@property`, `@classmethod` and `@abstractmethod`. |
+| **Decorators** | `utilities/decorators.py`: `memoize` (path search cache, `api.py`), `measure_time` (bot thinking time, `runtime/clients.py`, `runtime/bot_process.py`), parameterized `log_exceptions` (`runtime/bot_process.py`, `runtime/series.py: play_series_match`, `runtime/bot_check.py: check_bot_text`; series workers set up logging so their errors reach the log). Class decorator `register_builtin` (`bots/registry.py`). `@contextmanager` (`storage/sqlite_repository.py`). Plus `@property`, `@classmethod` and `@abstractmethod`. |
 | **Closures** | The `memoize` cache and the `log_exceptions` logger (`utilities/decorators.py`). Callback factories: `make_jump_to` (`gui/playback.py`), `_make_shortcut` (`gui/main_window.py`), `_make_sorter` (`gui/history_tab.py`), `_turn_reporter` (`runtime/match_runner.py`). The weak-reference click handler (`gui/completion_popup.py`). |
-| **Interfaces / Protocols / ABC** | Protocols: `Bot` (`bots/protocol.py`, structural, no inheritance needed), `BotClient` (`runtime/clients.py`), `MatchObserver` (`runtime/observers.py`), `SoundPlayer` (`gui/sounds.py`), `Pipe` and `StopSignal`. ABCs: `GameMode` with `Duel` and `Solo` (`engine/modes.py`), `MatchRepository` with `SqliteMatchRepository` and `InMemoryMatchRepository` (`storage/`). |
+| **Interfaces / Protocols / ABC** | Protocols: `Bot` (`bots/protocol.py`, structural, no inheritance needed), `BotClient` (`runtime/clients.py`), `MatchObserver` (`runtime/observers.py`), `SoundPlayer` (`gui/sounds.py`), `Pipe` (`runtime/bot_process.py`), `StopSignal` (`runtime/match_runner.py`). ABCs: `GameMode` with `Duel` and `Solo` (`engine/modes.py`), `MatchRepository` with `SqliteMatchRepository` and `InMemoryMatchRepository` (`storage/`). |
 | **Concurrency** | **multiprocessing**: every user bot runs in its own process with a pipe and a time limit (`runtime/bot_process.py: BotProcess`). **asyncio**: both bots are asked at the same time each turn with `gather` and `wait_for` (`runtime/match_runner.py: MatchRunner`). **threading**: the match runs in a background thread so the window stays responsive (`runtime/match_runner.py: MatchHandle`), with `Event` to stop it. **concurrent.futures**: series matches in a `ProcessPoolExecutor` (`runtime/series.py: SeriesRun`), and the editor's Check in a `ThreadPoolExecutor` (`gui/editor_tab.py`). Locks guard shared state (`runtime/series.py`, `storage/sqlite_repository.py`). |
-| **doctest + unittest** | Doctests in the docstrings of pure functions (map generation, geometry, rules, formatting, paths…), all collected by `tests/test_doctests.py` with the `load_tests` protocol. 977 unittest tests use `setUp`, `subTest`, `addCleanup`, `unittest.mock` and real processes and windows. Development was test-first (TDD). |
+| **doctest + unittest** | Doctests in the docstrings of pure functions (map generation, geometry, rules, formatting, paths…), all collected by `tests/test_doctests.py` with the `load_tests` protocol. 912 unit tests use `setUp`, `subTest`, `addCleanup`, `unittest.mock` and real processes and windows. Development was test-first (TDD). |
 | **Design patterns** (bonus) | **Strategy**: bots and game modes. **Observer**: the GUI and the storage listen to match events (`runtime/observers.py`, `storage/storage_observer.py`). **Command**: bot actions are objects (`model/actions.py`). **Factory**: `GameMode.create`, the map generator, the bot loader. **Repository**: match storage (`storage/repository.py`). **Composition root**: `application.py`. |
 | **Metaprogramming** (bonus) | **Descriptor**: `Bounded` validates every rule value (`rules.py`, with `__set_name__`, `__get__`, `__set__`). **Metaclass**: `ModeRegistry` registers every game mode when its class is created (`engine/modes.py`). **property** throughout the model and the GUI. **Dynamic loading and inspection**: user bot files are imported and their class is found with `inspect` (`bots/loader.py`). The Guide page is generated from the API with `inspect` and `typing` (`gui/guide.py`). |
 
