@@ -225,6 +225,8 @@ class MainWindowTest(unittest.TestCase):
         self.assertTrue(editor.completion_popup.is_open)
         window.show_tab(window.viewer)
         self.assertFalse(editor.completion_popup.is_open)
+        # Otherwise closing the window asks to save the typed text.
+        editor.mark_saved()
 
     def test_no_ttk_buttons_left_on_pages(self) -> None:
         window = self.open_window()
