@@ -18,6 +18,8 @@ from arena.gui.tooltip import tooltip_left
 
 WEEKDAYS: Final = ("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
 DATE_FORMAT: Final = "%d.%m.%Y"
+# Darker than the tables it opens over, so the two do not melt together.
+CALENDAR_BACKGROUND: Final = MIDNIGHT.background
 
 
 def month_grid(year: int, month: int) -> list[list[int]]:
@@ -57,7 +59,13 @@ class CalendarPopup(tk.Toplevel):
             today: Today, marked with the accent colour.
             on_pick: Called with the picked day, or ``None`` for Clear.
         """
-        super().__init__(master, background=MIDNIGHT.surface)
+        super().__init__(
+            master,
+            background=CALENDAR_BACKGROUND,
+            highlightthickness=1,
+            highlightbackground=MIDNIGHT.border,
+            highlightcolor=MIDNIGHT.border,
+        )
         self.overrideredirect(True)
         self.on_pick = on_pick
         self.today = today
@@ -86,29 +94,33 @@ class CalendarPopup(tk.Toplevel):
 
     def _build(self) -> None:
         """The month title with arrows, then the grid, then Clear."""
-        top = tk.Frame(self, background=MIDNIGHT.surface)
+        top = tk.Frame(self, background=CALENDAR_BACKGROUND)
         top.pack(fill="x", padx=10, pady=(10, 4))
         self.previous_button = RoundedButton(
-            top, "<", lambda: self.move(-1), background=MIDNIGHT.surface
+            top, "<", lambda: self.move(-1), background=CALENDAR_BACKGROUND
         )
         self.previous_button.pack(side="left")
         self.next_button = RoundedButton(
-            top, ">", lambda: self.move(1), background=MIDNIGHT.surface
+            top, ">", lambda: self.move(1), background=CALENDAR_BACKGROUND
         )
         self.next_button.pack(side="right")
         self.title_label = tk.Label(
             top,
             font=HEADING_FONT,
-            background=MIDNIGHT.surface,
+            background=CALENDAR_BACKGROUND,
             foreground=MIDNIGHT.text,
         )
         self.title_label.pack(side="left", expand=True)
-        self.grid_frame = tk.Frame(self, background=MIDNIGHT.surface)
+        self.grid_frame = tk.Frame(self, background=CALENDAR_BACKGROUND)
         self.grid_frame.pack(padx=10)
-        bottom = tk.Frame(self, background=MIDNIGHT.surface)
+        bottom = tk.Frame(self, background=CALENDAR_BACKGROUND)
         bottom.pack(fill="x", padx=10, pady=(4, 10))
         self.clear_button = RoundedButton(
-            bottom, "Clear", self.clear, "ghost", background=MIDNIGHT.surface
+            bottom,
+            "Clear",
+            self.clear,
+            "ghost",
+            background=CALENDAR_BACKGROUND,
         )
         self.clear_button.pack(side="right")
 
@@ -126,7 +138,7 @@ class CalendarPopup(tk.Toplevel):
                 text=name,
                 font=SMALL_FONT,
                 width=3,
-                background=MIDNIGHT.surface,
+                background=CALENDAR_BACKGROUND,
                 foreground=MIDNIGHT.muted,
             ).grid(row=0, column=column, padx=1, pady=1)
         weeks = month_grid(self.year, self.month)
@@ -147,7 +159,7 @@ class CalendarPopup(tk.Toplevel):
             font=BODY_FONT,
             width=3,
             cursor="hand2",
-            background=MIDNIGHT.accent if chosen else MIDNIGHT.surface,
+            background=MIDNIGHT.accent if chosen else CALENDAR_BACKGROUND,
             foreground=(
                 MIDNIGHT.background
                 if chosen
@@ -164,7 +176,7 @@ class CalendarPopup(tk.Toplevel):
             )
             label.bind(
                 "<Leave>",
-                lambda _event: label.configure(background=MIDNIGHT.surface),
+                lambda _event: label.configure(background=CALENDAR_BACKGROUND),
             )
         self.day_labels[day] = label
         return label
@@ -193,8 +205,13 @@ class DateField(ttk.Frame):
         self.on_change = on_change
         self.today = today or date.today()
         self._value: date | None = None
+        # One width whether it shows the placeholder or a date.
         self.button = RoundedButton(
-            self, placeholder, self._on_button, "ghost"
+            self,
+            placeholder,
+            self._on_button,
+            "ghost",
+            fits=[date(2000, 12, 28).strftime(DATE_FORMAT)],
         )
         self.button.pack()
 

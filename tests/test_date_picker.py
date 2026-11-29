@@ -4,6 +4,7 @@ import unittest
 from datetime import date
 
 from arena.gui.date_picker import DateField, month_grid, shift_month
+from arena.gui.theme import MIDNIGHT
 from gui_support import hidden_root
 
 
@@ -36,6 +37,11 @@ class DateFieldTest(unittest.TestCase):
         self.assertIsNone(self.field.value)
         self.assertEqual(self.field.button.text, "All dates")
 
+    def test_width_stays_the_same_with_a_date(self) -> None:
+        empty = int(self.field.button.cget("width"))
+        self.field.set_value(date(2026, 11, 29))
+        self.assertEqual(int(self.field.button.cget("width")), empty)
+
     def test_picking_a_day_sets_the_date(self) -> None:
         popup = self.field.open_calendar()
         popup.pick(15)
@@ -59,6 +65,13 @@ class DateFieldTest(unittest.TestCase):
         popup.update_idletasks()
         right = popup.winfo_rootx() + popup.winfo_reqwidth()
         self.assertLessEqual(right, popup.winfo_screenwidth())
+
+    def test_calendar_stands_out_from_the_table(self) -> None:
+        # The tables use the surface colour; the calendar must not melt
+        # into them.
+        popup = self.field.open_calendar()
+        self.assertNotEqual(popup.cget("background"), MIDNIGHT.surface)
+        self.assertGreaterEqual(int(popup.cget("highlightthickness")), 1)
 
     def test_clear_empties_the_field(self) -> None:
         self.field.set_value(date(2026, 11, 1))
