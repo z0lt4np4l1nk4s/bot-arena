@@ -118,6 +118,23 @@ class HistoryTabTest(unittest.TestCase):
         self.assertEqual(len(self.opened), 1)
         self.assertEqual(self.opened[0].summary.seed, 10)
 
+    def test_hovered_row_lights_up(self) -> None:
+        first, second = self.rows()
+        self.tab.hover(first, "seed")
+        self.assertIn("hover", self.tab.table.item(first, "tags"))
+        self.tab.hover(second, "seed")
+        self.assertNotIn("hover", self.tab.table.item(first, "tags"))
+        self.assertIn("hover", self.tab.table.item(second, "tags"))
+        self.tab.hover("", "")
+        self.assertNotIn("hover", self.tab.table.item(second, "tags"))
+
+    def test_hand_cursor_over_the_actions(self) -> None:
+        row = self.rows()[0]
+        self.tab.hover(row, "delete")
+        self.assertEqual(str(self.tab.table.cget("cursor")), "hand2")
+        self.tab.hover(row, "seed")
+        self.assertEqual(str(self.tab.table.cget("cursor")), "")
+
     def test_rows_end_with_action_symbols(self) -> None:
         row = self.rows()[0]
         self.assertEqual(self.tab.table.set(row, "open"), "▶")

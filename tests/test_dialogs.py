@@ -78,6 +78,15 @@ class NewBotDialogTest(unittest.TestCase):
         self.dialog.template_switch.select("Medium")
         self.assertNotEqual(self.dialog.description_label["text"], before)
 
+    def test_width_stays_when_the_template_changes(self) -> None:
+        self.dialog.update_idletasks()
+        widths = set()
+        for template in ("Empty", "Easy", "Medium", "Hard"):
+            self.dialog.template_switch.select(template)
+            self.dialog.update_idletasks()
+            widths.add(self.dialog.winfo_reqwidth())
+        self.assertEqual(len(widths), 1, widths)
+
     def test_invalid_name_keeps_the_dialog_open(self) -> None:
         self.dialog.accept()
         self.assertIsNone(self.dialog.result)

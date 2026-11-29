@@ -26,6 +26,9 @@ from arena.gui.widgets import SegmentedSwitch
 
 Validate = Callable[[str], str]
 GRAB_TRIES: Final = 50
+# Characters and pixels of the template description.
+DESCRIPTION_WIDTH: Final = 46
+DESCRIPTION_WRAP: Final = 380
 GRAB_RETRY_MS: Final = 20
 TEMPLATE_DESCRIPTIONS: Final = {
     "Empty": "Waits every turn: the shortest bot that plays.",
@@ -212,12 +215,17 @@ class NewBotDialog(Dialog):
             self.content, list(TEMPLATE_NAMES), self._on_template
         )
         self.template_switch.pack(anchor="w", pady=(4, 4))
+        # A fixed width, so the dialog does not grow with the text.
         self.description_label = tk.Label(
             self.content,
             font=BODY_FONT,
             background=MIDNIGHT.background,
             foreground=MIDNIGHT.muted,
             anchor="w",
+            justify="left",
+            width=DESCRIPTION_WIDTH,
+            height=2,
+            wraplength=DESCRIPTION_WRAP,
         )
         self.description_label.pack(fill="x")
         self.error_label = _error_label(self.content)

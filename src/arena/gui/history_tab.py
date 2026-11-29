@@ -186,7 +186,9 @@ class HistoryTab(ttk.Frame):
             ("draw", MIDNIGHT.muted),
         ):
             self.duel_table.tag_configure(tag, foreground=colour)
+        self.duel_table.tag_configure("hover", background=MIDNIGHT.hover)
         self._solo_frame, self.solo_table = self._table(SOLO_COLUMNS)
+        self.solo_table.tag_configure("hover", background=MIDNIGHT.hover)
         self._solo_frame.grid_remove()
 
     def _table(self, columns: Sequence[str]) -> tuple[ttk.Frame, ttk.Treeview]:
@@ -221,7 +223,29 @@ class HistoryTab(ttk.Frame):
         table.bind("<Double-1>", lambda _event: self.open_selected())
         table.bind("<Return>", lambda _event: self.open_selected())
         table.bind("<ButtonRelease-1>", self._on_click)
+        table.bind("<Motion>", self._on_motion)
+        table.bind("<Leave>", lambda _event: self.hover("", ""))
         return frame, table
+
+    def hover(self, item: str, column: str) -> None:
+        """Light up the row under the mouse; a hand over its actions."""
+        table = self.table
+        for row in table.tag_has("hover"):
+            tags = [tag for tag in table.item(row, "tags") if tag != "hover"]
+            table.item(row, tags=tags)
+        if item:
+            table.item(item, tags=[*table.item(item, "tags"), "hover"])
+        table.configure(cursor="hand2" if column in ACTIONS else "")
+
+    def _on_motion(self, event: "tk.Event[ttk.Treeview]") -> None:
+        """The mouse moved over the table."""
+        table = self.table
+        item = table.identify_row(event.y)
+        number = table.identify_column(event.x)
+        columns = list(table["columns"])
+        index = int(number[1:]) - 1 if number.startswith("#") else -1
+        column = columns[index] if 0 <= index < len(columns) else ""
+        self.hover(item, column if item else "")
 
     def _on_click(self, event: "tk.Event[ttk.Treeview]") -> None:
         """A click on ▶ or ✕ opens or deletes that row."""
