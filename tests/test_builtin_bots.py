@@ -16,7 +16,7 @@ from arena.model.actions import Action, ActionKind
 from arena.model.geometry import Direction
 from arena.model.side import Side
 from arena.model.state import BotState, GameState
-from arena.rules import Rules
+from arena.rules import DEFAULT_RULES, Rules
 from builders import make_state, with_player
 from matches import play_duel, wins
 
@@ -161,26 +161,54 @@ class HardBotTest(unittest.TestCase):
         action = HardBot().move(view(state))
         self.assertIn("golden", action.message)
 
-    def blocked_at_golden(self, turn: int) -> Action:
+    def at_golden(self, side: Side, turn: int) -> GameState:
+        """Hard (``side``) left of the golden crystal, the other below."""
+        # Both step onto the golden cell in the same turn: neither gets in.
+        rows = ["....BG....", ".....R...."]
+        if side is Side.RED:
+            rows = ["....RG....", ".....B...."]
+        state = golden_round(picture(EMPTY, *rows, *[EMPTY] * 6, "....+...."))
+        return replace(state, turn=turn)
+
+    def blocked_at_golden(self, side: Side, turn: int) -> Action:
         """Hard tries the golden twice from the same cell (blocked)."""
-        # Blue left of the golden crystal, Red below it: both step onto it
-        # in the same turn and neither gets in.
-        state = golden_round(
-            picture(
-                EMPTY, "....BG....", ".....R....", *[EMPTY] * 6, "....+...."
-            )
-        )
-        state = replace(state, turn=turn)
+        state = self.at_golden(side, turn)
         bot = HardBot()
-        bot.move(view(state))
-        return bot.move(view(state))
+        bot.move(view(state, side))
+        return bot.move(view(state, side))
 
     def test_hard_gives_way_at_the_golden_on_its_turns(self) -> None:
         # Two bots that keep stepping onto the same cell block each other
         # for ever; giving way lets the other in, and then it can be shot.
-        yielding = [self.blocked_at_golden(turn) for turn in (10, 11)]
-        kinds = sorted(action.kind.value for action in yielding)
-        self.assertEqual(kinds, ["move", "wait"])
+        # Blue gives way on odd turns, Red on even ones.
+        for side, waits_on in ((Side.BLUE, 11), (Side.RED, 10)):
+            with self.subTest(side=side):
+                kinds = {
+                    turn: self.blocked_at_golden(side, turn).kind
+                    for turn in (10, 11)
+                }
+                self.assertIs(kinds[waits_on], ActionKind.WAIT)
+                other = 21 - waits_on
+                self.assertIs(kinds[other], ActionKind.MOVE)
+
+    def test_hard_does_not_give_way_after_being_stunned(self) -> None:
+        # Hit while stepping towards the golden crystal, Hard stays where
+        # it was for a few turns; that is no sign of being blocked.
+        state = self.at_golden(Side.BLUE, 11)
+        stunned = with_player(state, Side.BLUE, stunned_turns=1)
+        bot = HardBot()
+        bot.decide(view(replace(state, turn=8)))
+        bot.decide(view(stunned))
+        bot.decide(view(stunned))
+        self.assertIs(bot.decide(view(state)).kind, ActionKind.MOVE)
+
+    def test_two_hard_bots_do_not_stall_at_the_golden(self) -> None:
+        # This seed reaches a golden round where both used to wait by the
+        # golden crystal until the turn limit.
+        final = play_duel(HardBot(), HardBot(), seed=110718)
+        golden = [player.delivered_golden for player in final.players.values()]
+        self.assertEqual(sorted(golden), [False, True])
+        self.assertIsNotNone(Duel(DEFAULT_RULES).winner(final))
 
     def test_hard_shoots_the_golden_carrier_next_to_it(self) -> None:
         state = golden_round(picture(EMPTY, "....BR....", *[EMPTY] * 7, "+"))

@@ -57,12 +57,17 @@ class HardBot:
         if opponent is not None:
             self.opponent_trail.append(opponent.position)
             shot = self.try_shooting(state, opponent)
-            if shot is not None:
-                return shot
-            trap = self.try_trapping(state, opponent)
+            trap = shot or self.try_trapping(state, opponent)
             if trap is not None:
+                # Not a step: the next one from this cell is no repeat.
+                self.golden_attempt = None
                 return trap
-        return self.move(state)
+        action = self.move(state)
+        if state.me.is_disabled:
+            # Stunned or trapped, Hard stays put whatever it answers; that
+            # is no sign of being blocked at the golden crystal.
+            self.golden_attempt = None
+        return action
 
     # ------------------------------------------------------------ shooting
 
