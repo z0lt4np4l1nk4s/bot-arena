@@ -53,6 +53,17 @@ class CodeEditorTest(unittest.TestCase):
             int(self.editor.ruler.place_info()["x"]), padding + 79 * zero
         )
 
+    def test_cursor_line_is_highlighted(self) -> None:
+        self.editor.text = SOURCE
+        self.editor.go_to_line(4)
+        ranges = self.editor.text_widget.tag_ranges("current_line")
+        self.assertEqual(str(ranges[0]), "4.0")
+
+    def test_cursor_blinks_and_is_visible(self) -> None:
+        widget = self.editor.text_widget
+        self.assertGreaterEqual(int(widget.cget("insertwidth")), 2)
+        self.assertGreater(int(widget.cget("insertofftime")), 0)
+
     def test_go_to_line_moves_the_cursor(self) -> None:
         self.editor.text = SOURCE
         self.editor.go_to_line(4)

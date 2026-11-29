@@ -9,11 +9,14 @@ from arena.bots.library import (
     TEMPLATE_NAMES,
     UserBotLibrary,
     builtin_source,
+    code_problem,
     copy_of_builtin,
+    file_problem,
     template_source,
 )
 from arena.bots.loader import load_bot_class
 from arena.bots.registry import builtin_bots
+from arena.bots.source import BotSource
 from arena.engine.modes import Duel
 from arena.errors import BotFileError
 from arena.model.actions import Action
@@ -145,6 +148,33 @@ class UserBotLibraryTest(unittest.TestCase):
                 self.assertNotIn("register_builtin", text)
                 path = self.library.create(copy_name, text)
                 self.assertEqual(load_bot_class(path).name, copy_name)
+
+
+class CodeProblemTest(unittest.TestCase):
+    def test_working_bot_has_no_problem(self) -> None:
+        self.assertIsNone(code_problem(template_source("Empty", "a")))
+
+    def test_syntax_error_names_the_line(self) -> None:
+        problem = code_problem("class A:\n    def decide(self, s)\n")
+        self.assertIsNotNone(problem)
+        self.assertIn("line 2", str(problem))
+
+    def test_code_without_a_bot_class(self) -> None:
+        self.assertEqual(
+            code_problem("x = 1\n"), "no class with a decide() method"
+        )
+
+    def test_builtin_and_missing_files_are_not_judged(self) -> None:
+        self.assertIsNone(file_problem(BotSource.builtin("Easy")))
+        missing = BotSource.from_file(Path("no_such_folder/ghost.py"))
+        self.assertIsNone(file_problem(missing))
+
+    def test_broken_file_is_found(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "broken.py"
+        path.write_text("class A:\n    def decide(self\n", encoding="utf-8")
+        self.assertIsNotNone(file_problem(BotSource.from_file(path)))
 
 
 class CopyOfBuiltinTest(unittest.TestCase):

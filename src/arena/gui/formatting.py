@@ -4,8 +4,10 @@ Keeping these pure makes the look of the viewer testable without a
 display.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
+from arena.bots.library import file_problem
 from arena.bots.source import BotSource
 from arena.model.actions import Action, ActionKind
 from arena.model.geometry import Position
@@ -174,6 +176,24 @@ def bot_label(source: BotSource) -> str:
     'Easy (built-in)'
     """
     return f"{source.name} (built-in)" if source.is_builtin else source.name
+
+
+def choice_label(source: BotSource) -> str:
+    """A bot's name in a list to play from, marked when it has an error."""
+    label = bot_label(source)
+    return f"{label} (has an error)" if file_problem(source) else label
+
+
+def broken_bot_message(sources: Iterable[BotSource]) -> str | None:
+    """Why a match cannot start with these bots, if one is broken."""
+    for source in sources:
+        problem = file_problem(source)
+        if problem is not None:
+            return (
+                f"{source.name} has an error ({problem}). "
+                "Fix it in the Editor."
+            )
+    return None
 
 
 def count_text(count: int, word: str, plural: str = "") -> str:

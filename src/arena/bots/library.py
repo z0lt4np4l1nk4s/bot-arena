@@ -5,12 +5,14 @@ that they stay inside the folder, never replace another bot and never
 look like a built-in bot.
 """
 
+import ast
 import inspect
 import re
 from pathlib import Path
 from typing import Final
 
 from arena.bots.registry import builtin_bots
+from arena.bots.source import BotSource
 from arena.errors import BotFileError
 
 NAME_PATTERN: Final = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}")
@@ -155,6 +157,45 @@ class UserBotLibrary:
             message = f"there is no bot named '{name}'"
             raise BotFileError(message)
         return path
+
+
+def code_problem(source: str) -> str | None:
+    r"""What keeps ``source`` from being a bot, found without running it.
+
+    >>> code_problem("class A:\n    def decide(self, state):\n        pass\n")
+    >>> code_problem("x = (")
+    "line 1: '(' was never closed"
+
+    Returns:
+        ``None`` for code that looks like a bot, else a short reason.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as error:
+        return f"line {error.lineno}: {error.msg}"
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and any(
+            isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and item.name == "decide"
+            for item in node.body
+        ):
+            return None
+    return "no class with a decide() method"
+
+
+def file_problem(source: BotSource) -> str | None:
+    """What is wrong with a user bot's file; ``None`` if nothing is.
+
+    Built-in bots and files that cannot be read are not judged here (a
+    match reports those itself).
+    """
+    if source.path is None:
+        return None
+    try:
+        text = source.path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    return code_problem(text)
 
 
 def template_source(template: str, name: str) -> str:

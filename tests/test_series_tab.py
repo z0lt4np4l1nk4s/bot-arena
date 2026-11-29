@@ -1,8 +1,10 @@
 """Tests for the Series tab: settings, progress, results and history."""
 
+import tempfile
 import unittest
 from concurrent.futures import Executor, ThreadPoolExecutor
 from datetime import datetime
+from pathlib import Path
 
 from applications import wait_for
 from arena.bots.source import BotSource
@@ -97,6 +99,18 @@ class SeriesTabTest(unittest.TestCase):
 
     def test_random_button_stands_out_from_its_card(self) -> None:
         self.assertNotEqual(self.tab.random_button.fill, MIDNIGHT.surface)
+
+    def test_broken_bot_cannot_run_a_series(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "broken.py"
+        path.write_text("x = (\n", encoding="utf-8")
+        self.tab._sources["broken (has an error)"] = BotSource.from_file(path)
+        self.tab.first_combo.set("broken (has an error)")
+        self.set_matches("10")
+        self.tab.start_button.invoke()
+        self.assertEqual(self.created, [])
+        self.assertIn("Fix it in the Editor", self.message())
 
     def test_seed_field_takes_only_digits(self) -> None:
         self.tab.seed_entry.delete(0, "end")

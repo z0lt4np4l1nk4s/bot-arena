@@ -12,7 +12,11 @@ from tkinter import ttk
 from typing import Final
 
 from arena.bots.source import BotSource
-from arena.gui.formatting import bot_label, solo_record_text
+from arena.gui.formatting import (
+    broken_bot_message,
+    choice_label,
+    solo_record_text,
+)
 from arena.gui.rounded import RoundedButton
 from arena.gui.theme import MIDNIGHT
 from arena.gui.widgets import Card, SegmentedSwitch, accept_only_digits
@@ -102,7 +106,7 @@ class PlayTab(ttk.Frame):
     def refresh_bots(self) -> None:
         """Read the list of bots again, keeping the current choices."""
         self._sources = {
-            bot_label(source): source for source in self.list_bots()
+            choice_label(source): source for source in self.list_bots()
         }
         labels = list(self._sources)
         for combo, default in (
@@ -243,6 +247,10 @@ class PlayTab(ttk.Frame):
                 blue = None
         if blue is None:
             self.show_error("Choose a bot for every side.")
+            return
+        broken = broken_bot_message([blue] if red is None else [blue, red])
+        if broken is not None:
+            self.show_error(broken)
             return
         self.message_label.configure(text="")
         self.on_start(self.mode, blue, red, seed)

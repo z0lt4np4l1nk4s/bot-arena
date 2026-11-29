@@ -78,12 +78,35 @@ class EditorTabTest(unittest.TestCase):
             self.listed(), ["Easy", "Hard", "Medium", "alpha", "beta"]
         )
 
-    def test_editor_starts_with_the_empty_template(self) -> None:
+    def test_editor_starts_with_an_editable_draft(self) -> None:
         self.assertIsNone(self.tab.current_name)
         self.assertIn("def decide", self.tab.editor.text)
-        self.assertIn("Action.wait", self.tab.editor.text)
-        self.tab.editor.text_widget.insert("1.0", "typed")
-        self.assertNotIn("typed", self.tab.editor.text)
+        self.tab.editor.text_widget.insert("1.0", "# typed\n")
+        self.assertIn("# typed", self.tab.editor.text)
+        self.assertEqual(self.tab.save_button.text, "Save as bot")
+        self.assertNotEqual(self.tab.save_button.winfo_manager(), "")
+
+    def test_draft_is_saved_as_a_new_bot(self) -> None:
+        self.tab.editor.text_widget.insert("1.0", "# mine\n")
+        with mock.patch(ASK_NAME, return_value="drafted"):
+            self.tab.save_button.invoke()
+        self.assertIn("drafted", self.library.names())
+        text = self.library.read("drafted")
+        self.assertIn("# mine", text)
+        self.assertIn('name = "drafted"', text)
+        self.assertEqual(self.tab.current_name, "drafted")
+
+    def test_draft_can_be_checked(self) -> None:
+        self.tab.check_button.invoke()
+        self.assertTrue(self.wait_for_check())
+        self.assertEqual(len(self.checked), 1)
+
+    def test_saving_checks_the_bot(self) -> None:
+        self.tab.select_bot("alpha")
+        self.type_text("c = 3\n")
+        self.tab.save_button.invoke()
+        self.assertTrue(self.wait_for_check())
+        self.assertEqual(self.checked, [("alpha", "a = 1\nc = 3\n")])
 
     def test_builtin_bot_is_read_only(self) -> None:
         self.tab.select_bot("Hard")

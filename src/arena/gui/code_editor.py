@@ -33,6 +33,7 @@ LINE_LIMIT: Final = 79
 LINE_SPACING: Final = 3
 GUTTER_WIDTH: Final = 6
 MARK: Final = "●"
+CURRENT_LINE_BACKGROUND: Final = MIDNIGHT.floor
 MARK_COLOURS: Final = {"error": MIDNIGHT.error, "warning": MIDNIGHT.golden}
 _WORD_CHARACTERS: Final = (
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
@@ -211,7 +212,10 @@ class CodeEditor(ttk.Frame):
             spacing3=LINE_SPACING,
             background=MIDNIGHT.background,
             foreground=MIDNIGHT.text,
-            insertbackground=MIDNIGHT.text,
+            insertbackground=MIDNIGHT.accent_text,
+            insertwidth=2,
+            insertontime=600,
+            insertofftime=400,
             selectbackground=EDITOR_SELECTION,
             selectforeground=MIDNIGHT.text,
             inactiveselectbackground=EDITOR_SELECTION,
@@ -260,7 +264,15 @@ class CodeEditor(ttk.Frame):
         self.text_widget.tag_configure(
             "error_line", background=ERROR_LINE_BACKGROUND
         )
+        self.text_widget.tag_configure(
+            "current_line", background=CURRENT_LINE_BACKGROUND
+        )
+        self.text_widget.tag_lower("current_line")
         self.text_widget.tag_lower("error_line")
+        for event in ("<KeyRelease>", "<ButtonRelease-1>"):
+            self.text_widget.bind(
+                event, lambda _event: self._mark_cursor_line(), add="+"
+            )
         # A selection stays readable over coloured code.
         self.text_widget.tag_raise("sel")
         self.completion_popup = CompletionPopup(self.text_widget)
@@ -363,6 +375,13 @@ class CodeEditor(ttk.Frame):
         self.text_widget.mark_set("insert", f"{line}.0")
         self.text_widget.see(f"{line}.0")
         self.text_widget.focus_set()
+        self._mark_cursor_line()
+
+    def _mark_cursor_line(self) -> None:
+        """Light up the line the cursor is on."""
+        widget = self.text_widget
+        widget.tag_remove("current_line", "1.0", "end")
+        widget.tag_add("current_line", "insert linestart", "insert lineend+1c")
 
     def _ruler_x(self, first: float) -> int:
         """Where the ruler goes when the text is scrolled to ``first``."""

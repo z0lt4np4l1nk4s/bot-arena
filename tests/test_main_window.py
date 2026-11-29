@@ -146,7 +146,11 @@ class MainWindowTest(unittest.TestCase):
         self.root.update()
         window.show_tab(window.play_tab)
         self.root.update()
-        self.assertIn("late_bot", window.play_tab.blue_combo.cget("values"))
+        # The file is empty, so the bot is listed as having an error.
+        self.assertIn(
+            "late_bot (has an error)",
+            window.play_tab.blue_combo.cget("values"),
+        )
 
     def open_from_history(self, window: MainWindow) -> int:
         """Save the recorded match and open it from the History tab."""

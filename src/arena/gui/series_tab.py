@@ -15,8 +15,9 @@ from typing import Final, Literal
 
 from arena.bots.source import BotSource
 from arena.gui.formatting import (
-    bot_label,
     bot_result_detail,
+    broken_bot_message,
+    choice_label,
     series_result_text,
 )
 from arena.gui.history_table import short_date
@@ -167,7 +168,7 @@ class SeriesTab(ttk.Frame):
 
     def refresh_bots(self) -> None:
         """Read the list of bots again, keeping the current choices."""
-        self._sources = {bot_label(s): s for s in self.list_bots()}
+        self._sources = {choice_label(s): s for s in self.list_bots()}
         labels = list(self._sources)
         for combo, default in (
             (self.first_combo, DEFAULT_FIRST),
@@ -330,6 +331,10 @@ class SeriesTab(ttk.Frame):
         second = self._sources.get(self.second_combo.get())
         if first is None or second is None:
             self._show_message("Choose both bots.", "Error.TLabel")
+            return
+        broken = broken_bot_message([first, second])
+        if broken is not None:
+            self._show_message(broken, "Error.TLabel")
             return
         second_name = second.name
         if second_name == first.name:

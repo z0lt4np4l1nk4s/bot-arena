@@ -1,5 +1,6 @@
 """Tests for the Play page: choosing the mode, bots and seed."""
 
+import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -177,6 +178,23 @@ class PlayTabTest(unittest.TestCase):
         self.tab.mode_switch.select("Solo")
         self.tab.mode_switch.select("Duel")
         self.assertTrue(self.tab.start_button.instate(["disabled"]))
+
+    def test_broken_bot_is_marked_and_cannot_start(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "broken.py"
+        path.write_text("class A:\n    def decide(self\n", encoding="utf-8")
+        self.bots.append(BotSource.from_file(path))
+        self.tab.refresh_bots()
+        self.assertIn(
+            "broken (has an error)", self.tab.blue_combo.cget("values")
+        )
+        self.tab.blue_combo.set("broken (has an error)")
+        self.tab.start_button.invoke()
+        self.assertEqual(self.starts, [])
+        self.assertIn(
+            "Fix it in the Editor", str(self.tab.message_label.cget("text"))
+        )
 
     def test_new_user_bot_appears_after_refresh(self) -> None:
         self.bots.append(BotSource.from_file(Path("user_bots/my_bot.py")))

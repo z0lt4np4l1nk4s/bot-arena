@@ -39,7 +39,9 @@ from arena.runtime.bot_check import CheckResult
 CheckFunction: TypeAlias = Callable[[str, str], CheckResult]
 
 CHECK_POLL_MS: Final = 100
-NOTHING_CHOSEN: Final = "Choose a bot or create a new one"
+# The draft shown when no bot is chosen: it can be saved as a bot.
+DRAFT_TITLE: Final = "New bot (not saved yet)"
+DRAFT_NAME: Final = "my_bot"
 
 
 class EditorTab(ttk.Frame):
@@ -83,12 +85,8 @@ class EditorTab(ttk.Frame):
 
     @property
     def has_unsaved_changes(self) -> bool:
-        """Whether the shown user bot has changes that are not saved."""
-        return (
-            self.current_name is not None
-            and not self._current_is_builtin
-            and self.editor.modified
-        )
+        """Whether the shown user bot or the draft has unsaved changes."""
+        return not self._current_is_builtin and self.editor.modified
 
     def refresh(self) -> None:
         """List the bots again, keeping the search and the open bot."""
@@ -118,9 +116,9 @@ class EditorTab(ttk.Frame):
             ``True`` if it is fine to go on (saved or discarded), ``False``
             if the user cancelled.
         """
-        if not self.has_unsaved_changes or self.current_name is None:
+        if not self.has_unsaved_changes:
             return True
-        answer = ask_save_changes(self, self.current_name)
+        answer = ask_save_changes(self, self.current_name or DRAFT_TITLE)
         if answer is None:
             return False
         if answer:
@@ -271,7 +269,10 @@ class EditorTab(ttk.Frame):
 
     def _reload(self) -> None:
         """Show the saved text of the current bot again (changes dropped)."""
-        if self.current_name is None or self._current_is_builtin:
+        if self._current_is_builtin:
+            return
+        if self.current_name is None:
+            self._show_nothing()
             return
         try:
             self.editor.text = self.library.read(self.current_name)
@@ -281,13 +282,12 @@ class EditorTab(ttk.Frame):
         self._update_title()
 
     def _show_nothing(self) -> None:
-        """No bot is chosen."""
+        """No bot is chosen: an editable draft that can become a bot."""
         self.current_name = None
         self._current_is_builtin = False
         self.toast.hide()
-        self.editor.set_read_only(True)
-        # A look at what a bot is, until one is chosen or created.
-        self.editor.text = template_source("Empty", "my_bot")
+        self.editor.set_read_only(False)
+        self.editor.text = template_source("Empty", DRAFT_NAME)
         self.bot_list.select(None)
         self._update_buttons()
         self._update_title()
@@ -302,10 +302,8 @@ class EditorTab(ttk.Frame):
         )
 
     def _update_buttons(self) -> None:
-        """Check and Tidy work only on a user bot; Check one at a time."""
-        user_bot = (
-            self.current_name is not None and not self._current_is_builtin
-        )
+        """Check and Tidy work on a user bot or the draft, one at a time."""
+        user_bot = not self._current_is_builtin
         checking = self._check_future is not None
         self.check_button.state(
             ["!disabled" if user_bot and not checking else "disabled"]
@@ -313,13 +311,19 @@ class EditorTab(ttk.Frame):
         self.tidy_button.state(["!disabled" if user_bot else "disabled"])
 
     def _update_title(self) -> None:
-        """The file name with a dot, and Save, while there are changes."""
-        if self.has_unsaved_changes:
+        """The file name with a dot, and Save, while there are changes.
+
+        The draft always offers "Save as bot".
+        """
+        draft = self.current_name is None and not self._current_is_builtin
+        self.save_button.set_text("Save as bot" if draft else "Save")
+        if draft or self.has_unsaved_changes:
             self.save_button.grid()
         else:
             self.save_button.grid_remove()
         if self.current_name is None:
-            self.title_label.configure(text=NOTHING_CHOSEN)
+            dot = "  ●" if self.editor.modified else ""
+            self.title_label.configure(text=f"{DRAFT_TITLE}{dot}")
         elif self._current_is_builtin:
             self.title_label.configure(
                 text=f"{self.current_name} (built-in, read-only)"
@@ -354,9 +358,15 @@ class EditorTab(ttk.Frame):
         self._show_message(f"Created {name}.")
 
     def _save(self) -> bool:
-        """Save the shown user bot; returns whether it worked."""
-        if self.current_name is None or self._current_is_builtin:
+        """Save the shown bot, then check it; returns whether it saved.
+
+        Saving always works (no work is lost); the check that follows
+        tells at once whether the bot can play.
+        """
+        if self._current_is_builtin:
             return False
+        if self.current_name is None:
+            return self._save_draft()
         try:
             self.library.save(self.current_name, self.editor.text)
         except BotFileError as error:
@@ -365,6 +375,21 @@ class EditorTab(ttk.Frame):
         self.editor.mark_saved()
         self._update_title()
         self._show_message(f"Saved {self.current_name}.")
+        self._check()
+        return True
+
+    def _save_draft(self) -> bool:
+        """Turn the draft into a new bot, asking for its name."""
+        typed = ask_name(
+            self, "Save as bot", DRAFT_NAME, self.library.check_name
+        )
+        if typed is None:
+            return False
+        text = self.editor.text
+        self._create(typed, lambda name: with_bot_name(text, name))
+        if self.current_name is None:
+            return False
+        self._check()
         return True
 
     def _on_save(self) -> None:
@@ -389,17 +414,13 @@ class EditorTab(ttk.Frame):
         self.on_bots_changed()
 
     def _check(self) -> None:
-        """Check the shown text in the background."""
-        if (
-            self.current_name is None
-            or self._current_is_builtin
-            or self._check_future is not None
-        ):
+        """Check the shown text (a user bot or the draft) in the background."""
+        if self._current_is_builtin or self._check_future is not None:
             return
         self.editor.show_error_line(None)
         self._checked_name = self.current_name
         self._check_future = self._executor.submit(
-            self.check, self.current_name, self.editor.text
+            self.check, self.current_name or DRAFT_NAME, self.editor.text
         )
         self._update_buttons()
         self._show_message("")
