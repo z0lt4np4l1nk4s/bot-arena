@@ -13,7 +13,7 @@ from typing import Final
 from arena.gui.icons import IconButton, IconName, draw_icon
 from arena.gui.rounded import RoundedPanel
 from arena.gui.theme import BODY_FONT, MIDNIGHT, SMALL_FONT
-from arena.gui.widgets import AutoScrollbar
+from arena.gui.widgets import AutoScrollbar, add_placeholder
 
 LIST_WIDTH: Final = 240
 SEARCH_ICON_SIZE: Final = 16
@@ -172,18 +172,9 @@ class BotList(ttk.Frame):
         self.search_entry.bind(
             "<Escape>", lambda _event: self.search_variable.set("")
         )
-        self.placeholder_label = tk.Label(
-            self.search_field.inner,
-            text=PLACEHOLDER,
-            font=BODY_FONT,
-            background=MIDNIGHT.surface,
-            foreground=MIDNIGHT.muted,
-            cursor="xterm",
+        self.placeholder_label = add_placeholder(
+            self.search_entry, self.search_variable, PLACEHOLDER
         )
-        self.placeholder_label.bind(
-            "<Button-1>", lambda _event: self.search_entry.focus_set()
-        )
-        self._show_placeholder()
         area = ttk.Frame(self)
         area.pack(fill="both", expand=True)
         self._canvas = tk.Canvas(
@@ -263,18 +254,8 @@ class BotList(ttk.Frame):
 
         return open_bot
 
-    def _show_placeholder(self) -> None:
-        """Show "Search bots" in the empty field, and hide it otherwise."""
-        if self.search_variable.get():
-            self.placeholder_label.place_forget()
-        else:
-            self.placeholder_label.place(
-                in_=self.search_entry, x=0, rely=0.5, anchor="w"
-            )
-
     def _show_rows(self) -> None:
         """Show the rows that match the search, in order."""
-        self._show_placeholder()
         self.shown = matching_bots(self._entries, self.search_variable.get())
         for row in self.rows.values():
             row.pack_forget()

@@ -378,3 +378,37 @@ class SideMenu(tk.Frame):
         canvas.configure(background=background)
         canvas.delete("icon")
         draw_icon(canvas, self._icons[key], MENU_ICON_SIZE, foreground)
+
+
+def add_placeholder(
+    entry: tk.Entry, variable: tk.StringVar, text: str
+) -> tk.Label:
+    """Show ``text`` in grey inside ``entry`` while it is empty.
+
+    Args:
+        entry: The field; ``variable`` must be its ``textvariable``.
+        variable: Holds what was typed.
+        text: The hint, e.g. "Search bots".
+
+    Returns:
+        The label that shows the hint.
+    """
+    label = tk.Label(
+        entry.master,
+        text=text,
+        font=entry.cget("font"),
+        background=entry.cget("background"),
+        foreground=MIDNIGHT.muted,
+        cursor="xterm",
+    )
+    label.bind("<Button-1>", lambda _event: entry.focus_set())
+
+    def show() -> None:
+        if variable.get():
+            label.place_forget()
+        else:
+            label.place(in_=entry, x=0, rely=0.5, anchor="w")
+
+    variable.trace_add("write", lambda *_: show())
+    show()
+    return label

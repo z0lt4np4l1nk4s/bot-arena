@@ -10,6 +10,15 @@ class GuidePageTest(unittest.TestCase):
     def setUp(self) -> None:
         self.page = GuidePage(hidden_root(self))
 
+    def test_search_shows_a_placeholder_until_typing(self) -> None:
+        placeholder = self.page.placeholder_label
+        self.assertEqual(placeholder.cget("text"), "Search the guide")
+        self.assertNotEqual(placeholder.winfo_manager(), "")
+        self.page.search_entry.insert(0, "shot")
+        self.assertEqual(placeholder.winfo_manager(), "")
+        self.page.search_entry.delete(0, "end")
+        self.assertNotEqual(placeholder.winfo_manager(), "")
+
     def tagged(self, tag: str) -> str:
         ranges = self.page.text.tag_ranges(tag)
         return " ".join(

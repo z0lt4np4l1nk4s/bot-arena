@@ -19,9 +19,10 @@ from arena.gui.theme import (
     MIDNIGHT,
     SMALL_FONT,
 )
-from arena.gui.widgets import AutoScrollbar
+from arena.gui.widgets import AutoScrollbar, add_placeholder
 
 SEARCH_ICON_SIZE: Final = 16
+SEARCH_PLACEHOLDER: Final = "Search the guide"
 
 
 class GuidePage(ttk.Frame):
@@ -83,8 +84,10 @@ class GuidePage(ttk.Frame):
         )
         draw_icon(icon, IconName.SEARCH, SEARCH_ICON_SIZE, MIDNIGHT.muted)
         icon.pack(side="left", padx=(2, 6))
+        self.search_variable = tk.StringVar(self)
         self.search_entry = tk.Entry(
             field.inner,
+            textvariable=self.search_variable,
             width=32,
             font=BODY_FONT,
             background=MIDNIGHT.surface,
@@ -94,6 +97,9 @@ class GuidePage(ttk.Frame):
             highlightthickness=0,
         )
         self.search_entry.pack(side="left")
+        self.placeholder_label = add_placeholder(
+            self.search_entry, self.search_variable, SEARCH_PLACEHOLDER
+        )
         self.search_entry.bind(
             "<Return>", lambda _event: self.search(self.search_entry.get())
         )
