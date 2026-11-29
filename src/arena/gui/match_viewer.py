@@ -35,7 +35,6 @@ from arena.rules import Rules
 from arena.storage.records import MatchSummary, RecordedMatch, TurnRecord
 
 LOG_COLUMNS: Final = (
-    ("turn", "Turn", 50),
     ("bot", "Bot", 50),
     ("message", "Message", 200),
     ("thinking", "ms", 50),
@@ -280,7 +279,7 @@ class MatchViewer(ttk.Frame):
         return button
 
     def _build_log(self) -> None:
-        """The turn log panel: one row per bot and turn."""
+        """The turn log panel: a row per turn, its bots' actions below."""
         frame = ttk.Frame(self, padding=(10, 0, 0, 0))
         frame.grid(row=1, column=1, sticky="nsew")
         self.log_panel = frame
@@ -292,9 +291,10 @@ class MatchViewer(ttk.Frame):
             show="tree headings",
             selectmode="browse",
         )
-        # The action is the tree column: only it can show an image, the
-        # pill in the colour of the action.
-        self.log.heading("#0", text="Action", anchor="w")
+        # The tree column comes first: it holds the turn, and below it
+        # (indented) each bot's action with its coloured pill; only the
+        # tree column can show an image.
+        self.log.heading("#0", text="Turn", anchor="w")
         self.log.column("#0", width=ACTION_WIDTH, stretch=False)
         self.pills = {
             kind: pill_image(self, colour)
@@ -310,6 +310,7 @@ class MatchViewer(ttk.Frame):
             )
         self.log.tag_configure("problem", foreground=PROBLEM_COLOUR)
         self.log.tag_configure("current", background=CURRENT_BACKGROUND)
+        self.log.tag_configure("turn", foreground=MIDNIGHT.muted)
         scrollbar = AutoScrollbar(
             frame, orient="vertical", command=self.log.yview
         )
@@ -344,26 +345,38 @@ class MatchViewer(ttk.Frame):
     def _append(self, record: TurnRecord) -> None:
         """Remember a turn and add its rows to the log."""
         self._records.append(record)
+        parent = self.log.insert(
+            "", "end", text=f"Turn {record.turn}", open=True, tags=["turn"]
+        )
+        self._rows_of_turn[record.turn] = [parent]
+        self._jumps[parent] = self._jump_callback(record.turn)
         for row in log_rows(record):
             # Only one colour tag per row: Tk lets the tag created first
             # win, so a side tag would hide the problem colour.
             tags = ["problem"] if row.problem else [row.side.value]
             pill = self.pills["problem" if row.problem else row.kind]
             item = self.log.insert(
-                "",
+                parent,
                 "end",
                 text=f" {row.action}",
                 image=pill,
                 values=(
-                    row.turn,
                     row.side.name.capitalize(),
                     log_message(row),
                     row.thinking_ms,
                 ),
                 tags=tags,
             )
-            self._rows_of_turn.setdefault(row.turn, []).append(item)
+            self._rows_of_turn[record.turn].append(item)
             self._jumps[item] = self._jump_callback(row.turn)
+
+    def action_rows(self) -> list[str]:
+        """The log rows of the bots' actions, turn after turn."""
+        return [
+            item
+            for turn in self.log.get_children()
+            for item in self.log.get_children(turn)
+        ]
 
     def _jump_callback(self, turn: int) -> Callable[[], None]:
         """Show ``turn`` when its log row is selected."""

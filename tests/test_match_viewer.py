@@ -51,7 +51,26 @@ class MatchViewerTest(unittest.TestCase):
 
     def test_log_has_two_rows_per_turn(self) -> None:
         self.viewer.show_recorded(RECORDED)
-        self.assertEqual(len(self.viewer.log.get_children()), 2 * TURNS)
+        self.assertEqual(len(self.viewer.action_rows()), 2 * TURNS)
+
+    def test_log_groups_the_rows_under_their_turn(self) -> None:
+        self.viewer.show_recorded(RECORDED)
+        log = self.viewer.log
+        turns = log.get_children()
+        self.assertEqual(len(turns), TURNS)
+        self.assertEqual(log.item(turns[4], "text"), "Turn 5")
+        self.assertEqual(len(log.get_children(turns[4])), 2)
+        self.assertTrue(log.item(turns[4], "open"))
+
+    def test_turn_is_the_first_column(self) -> None:
+        self.assertEqual(self.viewer.log.heading("#0", "text"), "Turn")
+        self.assertNotIn("turn", self.viewer.log["columns"])
+
+    def test_selecting_a_turn_row_jumps_to_it(self) -> None:
+        self.viewer.show_recorded(RECORDED)
+        self.viewer.log.selection_set(self.viewer.log.get_children()[6])
+        self.root.update()
+        self.assertEqual(self.label(), f"Turn 7 / {TURNS}")
 
     def test_next_button_moves_one_turn(self) -> None:
         self.viewer.show_recorded(RECORDED)
@@ -60,7 +79,7 @@ class MatchViewerTest(unittest.TestCase):
 
     def test_selecting_a_log_row_jumps_to_its_turn(self) -> None:
         self.viewer.show_recorded(RECORDED)
-        rows = self.viewer.log.get_children()
+        rows = self.viewer.action_rows()
         self.viewer.log.selection_set(rows[9])  # Red's row of turn 5
         self.root.update()
         self.assertEqual(self.label(), f"Turn 5 / {TURNS}")
@@ -69,11 +88,10 @@ class MatchViewerTest(unittest.TestCase):
         self.viewer.show_recorded(RECORDED)
         self.viewer.next_button.invoke()
         self.viewer.next_button.invoke()
-        highlighted = [
-            self.viewer.log.set(item, "turn")
-            for item in self.viewer.log.tag_has("current")
-        ]
-        self.assertEqual(highlighted, ["2", "2"])
+        log = self.viewer.log
+        highlighted = log.tag_has("current")
+        self.assertEqual(len(highlighted), 3)  # the turn and its two rows
+        self.assertIn(log.get_children()[1], highlighted)
 
     def test_live_turns_wait_for_playback(self) -> None:
         self.viewer.start_live(RECORDED.summary, RECORDED.initial_state)
@@ -107,7 +125,7 @@ class MatchViewerTest(unittest.TestCase):
 
     def test_step_forward_plays_effects(self) -> None:
         self.viewer.show_recorded(LONG)
-        rows = self.viewer.log.get_children()
+        rows = self.viewer.action_rows()
         self.viewer.log.selection_set(rows[2 * (FIRST_SHOT_TURN - 2)])
         self.root.update()
         self.assertEqual(self.player.sounds, [])
@@ -118,7 +136,7 @@ class MatchViewerTest(unittest.TestCase):
 
     def test_jump_plays_no_effects(self) -> None:
         self.viewer.show_recorded(LONG)
-        rows = self.viewer.log.get_children()
+        rows = self.viewer.action_rows()
         self.viewer.log.selection_set(rows[-1])
         self.root.update()
         self.assertEqual(self.player.sounds, [])
@@ -130,7 +148,7 @@ class MatchViewerTest(unittest.TestCase):
         self.viewer.start_live(LONG.summary, LONG.initial_state)
         for record in LONG.turns[:60]:
             self.viewer.add_turn(record)
-        self.viewer.log.selection_set(self.viewer.log.get_children()[0])
+        self.viewer.log.selection_set(self.viewer.action_rows()[0])
         self.root.update()
         self.viewer.log.yview_moveto(0.5)
         self.root.update()
@@ -144,7 +162,7 @@ class MatchViewerTest(unittest.TestCase):
         self.viewer.start_live(LONG.summary, LONG.initial_state)
         for record in LONG.turns[:FIRST_SHOT_TURN]:
             self.viewer.add_turn(record)
-        rows = self.viewer.log.get_children()
+        rows = self.viewer.action_rows()
         self.viewer.log.selection_set(rows[2 * (FIRST_SHOT_TURN - 2)])
         self.root.update()
         self.viewer.next_button.invoke()
@@ -190,7 +208,7 @@ class MatchViewerTest(unittest.TestCase):
         self.viewer.show_recorded(RECORDED)
         problems = [
             item
-            for item in self.viewer.log.get_children()
+            for item in self.viewer.action_rows()
             if "problem" in self.viewer.log.item(item, "tags")
         ]
         self.assertEqual(len(problems), 2)
@@ -201,7 +219,7 @@ class MatchViewerTest(unittest.TestCase):
         # Tk lets the tag created first win, so a side tag on the same
         # row would hide the error colour.
         self.viewer.show_recorded(RECORDED)
-        for item in self.viewer.log.get_children():
+        for item in self.viewer.action_rows():
             tags = list(self.viewer.log.item(item, "tags"))
             if "problem" in tags:
                 with self.subTest(item=item):
@@ -211,7 +229,7 @@ class MatchViewerTest(unittest.TestCase):
     def test_log_rows_show_a_pill_per_action_kind(self) -> None:
         self.viewer.show_recorded(LONG)
         log = self.viewer.log
-        for item in log.get_children():
+        for item in self.viewer.action_rows():
             tags = log.item(item, "tags")
             if "problem" in tags:
                 continue
@@ -228,7 +246,7 @@ class MatchViewerTest(unittest.TestCase):
         log = self.viewer.log
         problems = [
             item
-            for item in log.get_children()
+            for item in self.viewer.action_rows()
             if "problem" in log.item(item, "tags")
         ]
         self.assertEqual(
@@ -236,9 +254,9 @@ class MatchViewerTest(unittest.TestCase):
             str(self.viewer.pills["problem"]),
         )
 
-    def test_action_is_the_first_column(self) -> None:
+    def test_action_rows_show_the_action_in_the_tree_column(self) -> None:
         self.viewer.show_recorded(RECORDED)
-        first = self.viewer.log.get_children()[0]
+        first = self.viewer.action_rows()[0]
         self.assertTrue(str(self.viewer.log.item(first, "text")))
         self.assertNotIn("action", self.viewer.log["columns"])
 
