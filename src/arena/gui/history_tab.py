@@ -14,7 +14,9 @@ from typing import Final
 
 from arena.gui.dialogs import ask_yes_no
 from arena.gui.history_table import (
+    ACTIONS,
     DUEL_COLUMNS,
+    PERIODS,
     SOLO_COLUMNS,
     bot_names,
     duel_row,
@@ -23,8 +25,8 @@ from arena.gui.history_table import (
     solo_row,
     sort_summaries,
     winner_tag,
+    within_period,
 )
-from arena.gui.rounded import RoundedButton
 from arena.gui.theme import MIDNIGHT
 from arena.gui.widgets import SegmentedSwitch
 from arena.model.state import ModeKind
@@ -44,6 +46,8 @@ HEADINGS: Final = {
     "turns": ("Turns", 160),
     "seed": ("Seed", 90),
     "record": ("", 90),
+    "open": ("", 44),
+    "delete": ("", 44),
 }
 # The columns that take the extra width.
 STRETCHED: Final = frozenset({"result", "turns"})
@@ -58,6 +62,8 @@ class HistoryTab(ttk.Frame):
         repository: MatchRepository,
         on_open: Callable[[RecordedMatch], None],
         on_delete: Callable[[int], None],
+        *,
+        clock: Callable[[], datetime] = datetime.now,
     ) -> None:
         """Create the page and show the history.
 
@@ -66,11 +72,13 @@ class HistoryTab(ttk.Frame):
             repository: The match history.
             on_open: Called with a loaded match to show it.
             on_delete: Called with the id of a deleted match.
+            clock: Tells the time, for short dates and the date filter.
         """
         super().__init__(master, padding=24)
         self.repository = repository
         self.on_open = on_open
         self.on_delete = on_delete
+        self.clock = clock
         self._sort_column = "date"
         self._descending = True
         self._ids: dict[str, int] = {}
@@ -98,8 +106,14 @@ class HistoryTab(ttk.Frame):
         if self._sort_column not in columns or self._sort_column == "record":
             self._sort_column, self._descending = "date", True
         mode = ModeKind.SOLO if solo else ModeKind.DUEL
+        now, period = self.clock(), self.date_combo.get()
+        recent = [
+            summary
+            for summary in summaries
+            if within_period(summary.played_at, period, now)
+        ]
         shown = sort_summaries(
-            filter_summaries(summaries, mode, self._bot()),
+            filter_summaries(recent, mode, self._bot()),
             self._sort_column,
             self._descending,
         )
@@ -116,6 +130,16 @@ class HistoryTab(ttk.Frame):
         else:
             self._sort_column, self._descending = column, False
         self.refresh()
+
+    def act_on_cell(self, item: str, column: str) -> None:
+        """Open or delete the row ``item`` from its action columns."""
+        if column not in ACTIONS:
+            return
+        self.table.selection_set(item)
+        if column == "open":
+            self.open_selected()
+        else:
+            self.delete_selected()
 
     def open_selected(self) -> None:
         """Show the selected match in the viewer."""
@@ -142,20 +166,16 @@ class HistoryTab(ttk.Frame):
         bar.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         self.mode_switch = SegmentedSwitch(bar, [DUEL, SOLO], self._on_mode)
         self.mode_switch.pack(side="left")
-        self.delete_button = RoundedButton(
-            bar, "Delete", self.delete_selected, kind="ghost"
+        self.date_combo = ttk.Combobox(
+            bar, state="readonly", width=14, values=list(PERIODS)
         )
-        self.delete_button.pack(side="right")
-        self.open_button = RoundedButton(
-            bar, "Open", self.open_selected, kind="ghost"
-        )
-        self.open_button.pack(side="right", padx=8)
+        self.date_combo.set(PERIODS[0])
+        self.date_combo.pack(side="right")
         self.bot_combo = ttk.Combobox(bar, state="readonly", width=22)
         self.bot_combo.set(ALL_BOTS)
         self.bot_combo.pack(side="right", padx=8)
-        self.bot_combo.bind(
-            "<<ComboboxSelected>>", lambda _event: self.refresh()
-        )
+        for combo in (self.bot_combo, self.date_combo):
+            combo.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
 
     def _build_tables(self) -> None:
         """One table per view, in the same place; one is shown at a time."""
@@ -180,13 +200,18 @@ class HistoryTab(ttk.Frame):
         )
         for column in columns:
             heading, width = HEADINGS[column]
-            if column == "record":
+            if column in {"record", *ACTIONS}:
                 table.heading(column, text=heading)
             else:
                 table.heading(
                     column, text=heading, command=self._make_sorter(column)
                 )
-            table.column(column, width=width, stretch=column in STRETCHED)
+            table.column(
+                column,
+                width=width,
+                stretch=column in STRETCHED,
+                anchor="center" if column in ACTIONS else "w",
+            )
         scrollbar = ttk.Scrollbar(
             frame, orient="vertical", command=table.yview
         )
@@ -195,7 +220,20 @@ class HistoryTab(ttk.Frame):
         scrollbar.grid(row=0, column=1, sticky="ns")
         table.bind("<Double-1>", lambda _event: self.open_selected())
         table.bind("<Return>", lambda _event: self.open_selected())
+        table.bind("<ButtonRelease-1>", self._on_click)
         return frame, table
+
+    def _on_click(self, event: "tk.Event[ttk.Treeview]") -> None:
+        """A click on ▶ or ✕ opens or deletes that row."""
+        table = self.table
+        item = table.identify_row(event.y)
+        number = table.identify_column(event.x)
+        if not item or not number.startswith("#"):
+            return
+        index = int(number[1:]) - 1
+        columns = list(table["columns"])
+        if 0 <= index < len(columns):
+            self.act_on_cell(item, columns[index])
 
     def _on_mode(self, option: str) -> None:
         """Show the other view."""
@@ -217,7 +255,7 @@ class HistoryTab(ttk.Frame):
 
     def _fill_duels(self, summaries: list[MatchSummary]) -> None:
         """Show ``summaries`` in the duel table, coloured by the winner."""
-        now = datetime.now()
+        now = self.clock()
         self._clear(self.duel_table)
         for summary in summaries:
             item = self.duel_table.insert(
@@ -232,7 +270,7 @@ class HistoryTab(ttk.Frame):
         self, summaries: list[MatchSummary], holders: set[int]
     ) -> None:
         """Show ``summaries`` in the solo table, marking record holders."""
-        now = datetime.now()
+        now = self.clock()
         # The page has no rules of its own; saved runs use the defaults.
         crystals = DEFAULT_RULES.crystals_per_bot
         self._clear(self.solo_table)

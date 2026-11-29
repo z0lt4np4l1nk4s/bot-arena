@@ -14,6 +14,8 @@ from gui_support import hidden_root
 from recorded import record_match
 
 RECORDED = record_match(turns=10)
+# The recorded matches were played on this day.
+NOW = datetime(2026, 11, 11, 18, 0)
 
 
 def variant(seed: int, **changes: object) -> RecordedMatch:
@@ -60,6 +62,7 @@ class HistoryTabTest(unittest.TestCase):
             self.repository,
             self.opened.append,
             self.deleted.append,
+            clock=lambda: NOW,
         )
 
     def rows(self) -> tuple[str, ...]:
@@ -115,38 +118,67 @@ class HistoryTabTest(unittest.TestCase):
         self.assertEqual(len(self.opened), 1)
         self.assertEqual(self.opened[0].summary.seed, 10)
 
+    def test_rows_end_with_action_symbols(self) -> None:
+        row = self.rows()[0]
+        self.assertEqual(self.tab.table.set(row, "open"), "▶")
+        self.assertEqual(self.tab.table.set(row, "delete"), "✕")
+
+    def test_open_cell_opens_that_row(self) -> None:
+        self.tab.act_on_cell(self.rows()[1], "open")
+        self.assertEqual(self.opened[0].summary.seed, 9)
+
+    def test_other_cells_do_nothing(self) -> None:
+        self.tab.act_on_cell(self.rows()[1], "seed")
+        self.assertEqual(self.opened, [])
+
     def test_open_and_delete_work_in_solo_view(self) -> None:
         self.tab.mode_switch.select("Solo")
-        self.tab.table.selection_set(self.rows()[0])
-        self.tab.open_button.invoke()
+        self.tab.act_on_cell(self.rows()[0], "open")
         self.assertEqual(self.opened[0].summary.seed, 12)
         with mock.patch("arena.gui.history_tab.ask_yes_no", return_value=True):
-            self.tab.delete_button.invoke()
+            self.tab.act_on_cell(self.rows()[0], "delete")
         self.assertEqual(self.column("seed"), ["11"])
         self.assertEqual(len(self.deleted), 1)
 
-    def test_delete_removes_selected_match(self) -> None:
-        self.tab.table.selection_set(self.rows()[1])
+    def test_delete_cell_asks_and_deletes_that_row(self) -> None:
         with mock.patch("arena.gui.history_tab.ask_yes_no", return_value=True):
-            self.tab.delete_button.invoke()
+            self.tab.act_on_cell(self.rows()[1], "delete")
         self.assertEqual(self.column("seed"), ["10"])
         self.assertEqual(len(self.repository.list_matches()), 3)
         self.assertEqual(self.deleted, [1])
 
     def test_declined_delete_keeps_the_match(self) -> None:
-        self.tab.table.selection_set(self.rows()[1])
         with mock.patch(
             "arena.gui.history_tab.ask_yes_no", return_value=False
         ):
-            self.tab.delete_button.invoke()
+            self.tab.act_on_cell(self.rows()[1], "delete")
         self.assertEqual(len(self.repository.list_matches()), 4)
         self.assertEqual(self.deleted, [])
 
-    def test_delete_without_selection_does_nothing(self) -> None:
-        with mock.patch("arena.gui.history_tab.ask_yes_no") as ask:
-            self.tab.delete_button.invoke()
-        ask.assert_not_called()
-        self.assertEqual(len(self.repository.list_matches()), 4)
+    def test_date_filter_limits_rows(self) -> None:
+        old = variant(8)
+        old = dataclasses.replace(
+            old,
+            summary=dataclasses.replace(
+                old.summary, played_at=datetime(2026, 11, 1, 9, 0)
+            ),
+        )
+        self.repository.save_match(old)
+        self.tab.refresh()
+        self.assertEqual(self.column("seed"), ["10", "9", "8"])
+        for period, seeds in (
+            ("Today", ["10", "9"]),
+            ("Last 7 days", ["10", "9"]),
+            ("Last 30 days", ["10", "9", "8"]),
+        ):
+            with self.subTest(period=period):
+                self.tab.date_combo.set(period)
+                self.tab.refresh()
+                self.assertEqual(self.column("seed"), seeds)
+
+    def test_no_open_or_delete_buttons_above_the_table(self) -> None:
+        self.assertFalse(hasattr(self.tab, "open_button"))
+        self.assertFalse(hasattr(self.tab, "delete_button"))
 
     def test_open_without_selection_does_nothing(self) -> None:
         self.tab.open_selected()

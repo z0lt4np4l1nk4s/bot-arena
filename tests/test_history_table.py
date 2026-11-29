@@ -13,6 +13,7 @@ from arena.gui.history_table import (
     solo_row,
     sort_summaries,
     winner_tag,
+    within_period,
 )
 from arena.model.side import Side
 from arena.model.state import ModeKind
@@ -66,21 +67,57 @@ class RowTest(unittest.TestCase):
     def test_duel_row(self) -> None:
         self.assertEqual(
             duel_row(DUEL, NOW),
-            ("11.11. 14:05", "Hard", "Medium", "Blue wins 8:7", "170", "9"),
+            (
+                "11.11. 14:05",
+                "Hard",
+                "Medium",
+                "Blue wins 8:7",
+                "170",
+                "9",
+                "▶",
+                "✕",
+            ),
         )
 
     def test_solo_row_finished_and_not(self) -> None:
         self.assertEqual(
             solo_row(SOLO, True, 8, NOW),
-            ("10.11. 09:00", "my_bot", "104", "10", "★ record"),
+            ("10.11. 09:00", "my_bot", "104", "10", "★ record", "▶", "✕"),
         )
         unfinished = replace(
             SOLO, solo_turns_used=None, delivered={Side.BLUE: 5}, turns=300
         )
         self.assertEqual(
             solo_row(unfinished, False, 8, NOW),
-            ("10.11. 09:00", "my_bot", "did not finish, 5 / 8", "10", ""),
+            (
+                "10.11. 09:00",
+                "my_bot",
+                "did not finish, 5 / 8",
+                "10",
+                "",
+                "▶",
+                "✕",
+            ),
         )
+
+    def test_within_period(self) -> None:
+        now = datetime(2026, 11, 28, 12, 0)
+        cases = [
+            (datetime(2020, 1, 1), "Any time", True),
+            (datetime(2026, 11, 28, 0, 1), "Today", True),
+            (datetime(2026, 11, 27, 23, 59), "Today", False),
+            (datetime(2026, 11, 21, 12, 0), "Last 7 days", True),
+            (datetime(2026, 11, 21, 11, 59), "Last 7 days", False),
+            (datetime(2026, 10, 29, 12, 0), "Last 30 days", True),
+            (datetime(2026, 10, 29, 11, 0), "Last 30 days", False),
+        ]
+        for played_at, period, expected in cases:
+            with self.subTest(period=period, played_at=played_at):
+                self.assertIs(within_period(played_at, period, now), expected)
+
+    def test_unknown_period_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            within_period(NOW, "Last year", NOW)
 
     def test_winner_tag(self) -> None:
         self.assertEqual(winner_tag(DUEL), "blue")

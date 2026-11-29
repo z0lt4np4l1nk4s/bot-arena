@@ -166,7 +166,7 @@ class MainWindowTest(unittest.TestCase):
         window = self.open_window()
         self.open_from_history(window)
         with mock.patch("arena.gui.history_tab.ask_yes_no", return_value=True):
-            window.history_tab.delete_button.invoke()
+            window.history_tab.delete_selected()
         self.assertIsNone(window.viewer.match_id)
         self.assertIsNone(window.viewer.playback)
 

@@ -1,7 +1,7 @@
 """Rows, sorting and filters of the history tables, without any widgets."""
 
 from collections.abc import Callable, Iterable, Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import MappingProxyType
 from typing import Final
 
@@ -10,8 +10,21 @@ from arena.model.side import Side
 from arena.model.state import ModeKind
 from arena.storage.records import MatchSummary, SoloRecord
 
-DUEL_COLUMNS: Final = ("date", "blue", "red", "result", "turns", "seed")
-SOLO_COLUMNS: Final = ("date", "bot", "turns", "seed", "record")
+# The last two columns of each table are actions on the row.
+ACTIONS: Final = ("open", "delete")
+ACTION_SYMBOLS: Final = ("▶", "✕")
+DUEL_COLUMNS: Final = (
+    "date",
+    "blue",
+    "red",
+    "result",
+    "turns",
+    "seed",
+    *ACTIONS,
+)
+SOLO_COLUMNS: Final = ("date", "bot", "turns", "seed", "record", *ACTIONS)
+PERIODS: Final = ("Any time", "Today", "Last 7 days", "Last 30 days")
+_PERIOD_DAYS: Final = {"Last 7 days": 7, "Last 30 days": 30}
 RECORD_MARK: Final = "★ record"
 NO_BOT: Final = "-"
 
@@ -60,6 +73,7 @@ def duel_row(summary: MatchSummary, now: datetime) -> tuple[str, ...]:
         result_text(summary),
         str(summary.turns),
         str(summary.seed),
+        *ACTION_SYMBOLS,
     )
 
 
@@ -85,7 +99,30 @@ def solo_row(
         turns,
         str(summary.seed),
         RECORD_MARK if is_record else "",
+        *ACTION_SYMBOLS,
     )
+
+
+def within_period(played_at: datetime, period: str, now: datetime) -> bool:
+    """Whether a match played at ``played_at`` falls in ``period``.
+
+    >>> now = datetime(2026, 11, 28, 12, 0)
+    >>> within_period(datetime(2026, 11, 28, 8, 0), "Today", now)
+    True
+    >>> within_period(datetime(2026, 11, 20, 8, 0), "Last 7 days", now)
+    False
+
+    Raises:
+        ValueError: If ``period`` is not one of :data:`PERIODS`.
+    """
+    if period == "Any time":
+        return True
+    if period == "Today":
+        return played_at.date() == now.date()
+    if period in _PERIOD_DAYS:
+        return played_at >= now - timedelta(days=_PERIOD_DAYS[period])
+    message = f"unknown period: {period}"
+    raise ValueError(message)
 
 
 def winner_tag(summary: MatchSummary) -> str:
