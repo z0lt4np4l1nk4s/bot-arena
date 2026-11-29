@@ -196,9 +196,24 @@ class CopyOfBuiltinTest(unittest.TestCase):
         )
         self.assertEqual(
             copy_of_builtin(source, "mine"),
-            "\nclass EasyBot:\n"
+            "\nclass MyBot:\n"
             '    name = "mine"\n'
             "    other = 'name = \"Keep\"'\n",
+        )
+
+    def test_copy_reads_as_the_users_own_bot(self) -> None:
+        # The class and the first docstring line no longer pretend to be
+        # the built-in bot the copy started from.
+        text = template_source("Medium", "collector")
+        self.assertIn("class MyBot:", text)
+        self.assertNotIn("class MediumBot", text)
+        self.assertEqual(
+            text.splitlines()[:3],
+            [
+                '"""My bot, made from the Medium template.',
+                "",
+                "Walks to its nearest crystal and brings it home.",
+            ],
         )
 
 

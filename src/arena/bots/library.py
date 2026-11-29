@@ -16,6 +16,8 @@ from arena.bots.source import BotSource
 from arena.errors import BotFileError
 
 NAME_PATTERN: Final = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}")
+# The class of a built-in bot, e.g. ``class MediumBot:``.
+_BUILTIN_CLASS: Final = re.compile(r"^class (\w+)Bot:", re.MULTILINE)
 _REGISTRY_LINES: Final = frozenset(
     {
         "from arena.bots.registry import register_builtin",
@@ -255,12 +257,20 @@ def builtin_source(name: str) -> str:
 def copy_of_builtin(source: str, new_name: str) -> str:
     r"""Turn a built-in bot's source into a user bot called ``new_name``.
 
-    The lines that register a built-in bot are removed and the class's
-    ``name`` is changed.
+    The lines that register a built-in bot are removed, the bot class is
+    called ``MyBot`` like in the empty template, its ``name`` is changed,
+    and the first docstring line says which template it came from.
 
-    >>> source = '@register_builtin\nclass A:\n    name = "Easy"\n'
-    >>> print(copy_of_builtin(source, "mine"), end="")
-    class A:
+    >>> quotes = '"' * 3
+    >>> source = (
+    ...     f"{quotes}Easy: waits.{quotes}\n@register_builtin\n"
+    ...     'class EasyBot:\n    name = "Easy"\n'
+    ... )
+    >>> print(copy_of_builtin(source, "mine").replace(quotes, "~"), end="")
+    ~My bot, made from the Easy template.
+    <BLANKLINE>
+    Waits.~
+    class MyBot:
         name = "mine"
     """
     kept = [
@@ -268,7 +278,22 @@ def copy_of_builtin(source: str, new_name: str) -> str:
         for line in source.splitlines(keepends=True)
         if line.strip() not in _REGISTRY_LINES
     ]
-    return with_bot_name("".join(kept), new_name)
+    text = "".join(kept)
+    found = _BUILTIN_CLASS.search(text)
+    if found is not None:
+        builtin = found.group(1)
+        text = _BUILTIN_CLASS.sub("class MyBot:", text, count=1)
+        # A line of its own, so no line grows past the length limit.
+        text = re.sub(
+            rf'^"""{builtin}: (\w)',
+            lambda start: (
+                f'"""My bot, made from the {builtin} template.\n\n'
+                + start.group(1).upper()
+            ),
+            text,
+            count=1,
+        )
+    return with_bot_name(text, new_name)
 
 
 def with_bot_name(source: str, name: str) -> str:
