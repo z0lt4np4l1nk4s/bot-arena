@@ -1,12 +1,13 @@
 """Game modes: the rules that differ between a duel and a solo run.
 
 :class:`GameMode` is an abstract base class (Strategy pattern): the match
-runner works with any mode the same way. Every concrete mode registers
-itself when it is defined, so :meth:`GameMode.create` can build one from
-its :class:`ModeKind` (Factory pattern).
+runner works with any mode the same way. Its metaclass,
+:class:`ModeRegistry`, registers every concrete mode when the class is
+created, so :meth:`GameMode.create` can build one from its
+:class:`ModeKind` (Factory pattern).
 """
 
-from abc import ABC, abstractmethod
+from abc import ABCMeta, abstractmethod
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import ClassVar
@@ -29,18 +30,40 @@ from arena.model.state import (
 from arena.rules import DEFAULT_RULES, Rules
 
 
-class GameMode(ABC):
+class ModeRegistry(ABCMeta):
+    """Metaclass that registers every game mode class by its ``kind``.
+
+    It runs when a class statement creates a mode class, so a new mode
+    only has to declare ``kind`` to be playable. It extends ``ABCMeta``
+    because the modes are abstract base classes too.
+
+    >>> sorted(kind.value for kind in ModeRegistry.modes)
+    ['duel', 'solo']
+    """
+
+    modes: ClassVar[dict[ModeKind, type["GameMode"]]] = {}
+
+    def __init__(
+        cls,
+        name: str,
+        bases: tuple[type, ...],
+        namespace: dict[str, object],
+        **kwargs: object,
+    ) -> None:
+        """Register the new class if it declares its own ``kind``."""
+        super().__init__(name, bases, namespace, **kwargs)
+        kind = namespace.get("kind")
+        if isinstance(kind, ModeKind):
+            # Every class made by this metaclass is a GameMode, which the
+            # type checker cannot know from inside the metaclass.
+            ModeRegistry.modes[kind] = cls  # type: ignore[assignment]
+
+
+class GameMode(metaclass=ModeRegistry):
     """A kind of match: how it starts, what is allowed and who wins."""
 
     kind: ClassVar[ModeKind]
     sides: ClassVar[tuple[Side, ...]]
-    _registry: ClassVar[dict[ModeKind, type["GameMode"]]] = {}
-
-    def __init_subclass__(cls, **kwargs: object) -> None:
-        """Register every subclass that declares its own ``kind``."""
-        super().__init_subclass__(**kwargs)
-        if "kind" in cls.__dict__:
-            GameMode._registry[cls.kind] = cls
 
     def __init__(self, rules: Rules = DEFAULT_RULES) -> None:
         """Create the mode.
@@ -63,7 +86,7 @@ class GameMode(ABC):
         Returns:
             A new mode instance.
         """
-        return GameMode._registry[kind](rules)
+        return ModeRegistry.modes[kind](rules)
 
     @abstractmethod
     def setup_map(self, seed: int) -> GameState:

@@ -3,7 +3,7 @@
 import unittest
 from dataclasses import replace
 
-from arena.engine.modes import Duel, GameMode, Solo
+from arena.engine.modes import Duel, GameMode, ModeRegistry, Solo
 from arena.model.actions import Action
 from arena.model.geometry import Direction, Position
 from arena.model.side import Side
@@ -26,6 +26,21 @@ class RegistryTest(unittest.TestCase):
     def test_create_returns_registered_mode(self) -> None:
         self.assertIsInstance(GameMode.create(ModeKind.DUEL), Duel)
         self.assertIsInstance(GameMode.create(ModeKind.SOLO), Solo)
+
+    def test_modes_are_registered_by_their_metaclass(self) -> None:
+        self.assertIs(type(GameMode), ModeRegistry)
+        self.assertEqual(
+            ModeRegistry.modes, {ModeKind.DUEL: Duel, ModeKind.SOLO: Solo}
+        )
+
+    def test_a_mode_without_its_own_kind_is_not_registered(self) -> None:
+        # A helper subclass (here, a duel with a twist) keeps Duel's kind
+        # and must not take Duel's place in the registry.
+        class TwistedDuel(Duel):
+            pass
+
+        self.assertIs(ModeRegistry.modes[ModeKind.DUEL], Duel)
+        self.assertIsInstance(TwistedDuel(), Duel)
 
     def test_base_class_cannot_be_instantiated(self) -> None:
         with self.assertRaises(TypeError):

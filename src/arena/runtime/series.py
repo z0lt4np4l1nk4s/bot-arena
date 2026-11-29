@@ -26,6 +26,7 @@ from arena.runtime.bot_process import BotProcess
 from arena.runtime.clients import BotClient, InProcessBotClient
 from arena.runtime.match_runner import MatchRunner, StopSignal
 from arena.storage.records import BotSummary, RecordedMatch, SeriesSummary
+from arena.utilities.decorators import log_exceptions
 from arena.utilities.logger import get_logger
 
 MOST_WORKERS: Final = 8
@@ -103,6 +104,7 @@ def series_jobs(
     return jobs
 
 
+@log_exceptions("series")
 def play_series_match(job: SeriesJob) -> SeriesMatchResult:
     """Play one match of a series (runs in a worker process).
 

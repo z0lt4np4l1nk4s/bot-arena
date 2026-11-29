@@ -15,6 +15,7 @@ from arena.bots.source import BotSource
 from arena.errors import BotLoadError
 from arena.rules import Rules
 from arena.runtime.bot_process import BotProcess
+from arena.utilities.decorators import log_exceptions
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,7 @@ class CheckResult:
     line: int | None = None
 
 
+@log_exceptions("runtime")
 def check_bot_text(name: str, text: str, rules: Rules) -> CheckResult:
     """Check whether ``text`` is a bot that can play.
 
