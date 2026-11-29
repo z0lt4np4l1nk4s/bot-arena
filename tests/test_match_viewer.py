@@ -214,6 +214,40 @@ class MatchViewerTest(unittest.TestCase):
                     self.assertNotIn("blue", tags)
                     self.assertNotIn("red", tags)
 
+    def test_log_rows_show_a_pill_per_action_kind(self) -> None:
+        self.viewer.show_recorded(LONG)
+        log = self.viewer.log
+        for item in log.get_children():
+            tags = log.item(item, "tags")
+            if "problem" in tags:
+                continue
+            action = str(log.item(item, "text"))
+            kind = action.split(maxsplit=1)[0]
+            with self.subTest(action=action):
+                self.assertEqual(
+                    str(log.item(item, "image")[0]),
+                    str(self.viewer.pills[kind]),
+                )
+
+    def test_problem_row_uses_the_error_pill(self) -> None:
+        self.viewer.show_recorded(RECORDED)
+        log = self.viewer.log
+        problems = [
+            item
+            for item in log.get_children()
+            if "problem" in log.item(item, "tags")
+        ]
+        self.assertEqual(
+            str(log.item(problems[0], "image")[0]),
+            str(self.viewer.pills["problem"]),
+        )
+
+    def test_action_is_the_first_column(self) -> None:
+        self.viewer.show_recorded(RECORDED)
+        first = self.viewer.log.get_children()[0]
+        self.assertTrue(str(self.viewer.log.item(first, "text")))
+        self.assertNotIn("action", self.viewer.log["columns"])
+
     def test_scoreboard_shows_the_match(self) -> None:
         self.viewer.show_recorded(RECORDED)
         board = self.viewer.scoreboard

@@ -76,6 +76,18 @@ class DescribeActionTest(unittest.TestCase):
 
 
 class LogRowsTest(unittest.TestCase):
+    def test_log_rows_carry_the_action_kind(self) -> None:
+        record = TurnRecord(
+            3,
+            DUEL,
+            {
+                Side.BLUE: BotReply(3, Action.shoot(Direction.UP), 1.0),
+                Side.RED: BotReply(3, Action.trap(Position(4, 5)), 1.0),
+            },
+        )
+        kinds = [row.kind for row in log_rows(record)]
+        self.assertEqual(kinds, ["shoot", "trap"])
+
     def test_one_row_per_side_blue_first(self) -> None:
         record = TurnRecord(
             5,
@@ -90,8 +102,8 @@ class LogRowsTest(unittest.TestCase):
         self.assertEqual(
             log_rows(record),
             [
-                LogRow(5, Side.BLUE, "move left", "home", "12.3", ""),
-                LogRow(5, Side.RED, "wait", "", "3.0", ""),
+                LogRow(5, Side.BLUE, "move left", "home", "12.3", "", "move"),
+                LogRow(5, Side.RED, "wait", "", "3.0", "", "wait"),
             ],
         )
 

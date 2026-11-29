@@ -115,6 +115,16 @@ ERROR_LINE_BACKGROUND: Final = "#7f1d1d"
 LINE_NUMBERS_COLOUR: Final = "#64748b"
 LINE_NUMBERS_BACKGROUND: Final = MIDNIGHT.sidebar
 
+# The colour of each kind of action in the match log.
+ACTION_COLOURS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "move": MIDNIGHT.text,
+        "shoot": "#fb923c",
+        "trap": "#c084fc",
+        "wait": MIDNIGHT.muted,
+    }
+)
+
 TITLE_FONT: Final = "ArenaTitle"
 HEADING_FONT: Final = "ArenaHeading"
 BODY_FONT: Final = "ArenaBody"

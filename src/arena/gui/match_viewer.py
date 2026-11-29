@@ -17,6 +17,7 @@ from arena.gui.effects import turn_effects
 from arena.gui.formatting import log_message, log_rows, match_info
 from arena.gui.icons import IconButton, IconName
 from arena.gui.map_canvas import MapCanvas
+from arena.gui.pills import pill_image
 from arena.gui.playback import (
     DEFAULT_SPEED,
     SPEED_RANGE,
@@ -26,7 +27,7 @@ from arena.gui.playback import (
 )
 from arena.gui.scoreboard import Scoreboard
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
-from arena.gui.theme import MIDNIGHT, SIDE_LIGHT_COLOURS
+from arena.gui.theme import ACTION_COLOURS, MIDNIGHT, SIDE_LIGHT_COLOURS
 from arena.model.side import Side
 from arena.model.state import GameState, ModeKind
 from arena.rules import Rules
@@ -35,12 +36,12 @@ from arena.storage.records import MatchSummary, RecordedMatch, TurnRecord
 LOG_COLUMNS: Final = (
     ("turn", "Turn", 50),
     ("bot", "Bot", 50),
-    ("action", "Action", 110),
     ("message", "Message", 200),
     ("thinking", "ms", 50),
 )
 # The log panel opens by itself when the viewer is at least this wide.
 LOG_WIDTH_THRESHOLD: Final = 1400
+ACTION_WIDTH: Final = 170
 NO_MATCH: Final = "No match selected"
 # Characters; enough for the longest button description.
 HINT_WIDTH: Final = 24
@@ -303,9 +304,18 @@ class MatchViewer(ttk.Frame):
         self.log = ttk.Treeview(
             frame,
             columns=[name for name, _, _ in LOG_COLUMNS],
-            show="headings",
+            show="tree headings",
             selectmode="browse",
         )
+        # The action is the tree column: only it can show an image, the
+        # pill in the colour of the action.
+        self.log.heading("#0", text="Action", anchor="w")
+        self.log.column("#0", width=ACTION_WIDTH, stretch=False)
+        self.pills = {
+            kind: pill_image(self, colour)
+            for kind, colour in ACTION_COLOURS.items()
+        }
+        self.pills["problem"] = pill_image(self, PROBLEM_COLOUR)
         for name, heading, width in LOG_COLUMNS:
             self.log.heading(name, text=heading)
             self.log.column(name, width=width, stretch=name == "message")
@@ -353,13 +363,15 @@ class MatchViewer(ttk.Frame):
             # Only one colour tag per row: Tk lets the tag created first
             # win, so a side tag would hide the problem colour.
             tags = ["problem"] if row.problem else [row.side.value]
+            pill = self.pills["problem" if row.problem else row.kind]
             item = self.log.insert(
                 "",
                 "end",
+                text=f" {row.action}",
+                image=pill,
                 values=(
                     row.turn,
                     row.side.name.capitalize(),
-                    row.action,
                     log_message(row),
                     row.thinking_ms,
                 ),

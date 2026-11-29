@@ -31,6 +31,7 @@ class LogRow:
     message: str
     thinking_ms: str
     problem: str
+    kind: str = "wait"
 
 
 def describe_action(action: Action) -> str:
@@ -72,6 +73,7 @@ def log_rows(record: TurnRecord) -> list[LogRow]:
                 reply.action.message,
                 f"{reply.elapsed_ms:.1f}",
                 problem,
+                reply.action.kind.value,
             )
         )
     return rows
