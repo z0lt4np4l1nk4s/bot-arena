@@ -7,6 +7,8 @@ from unittest import mock
 from applications import wait_for
 from arena.errors import BotFileError
 from arena.gui.dialogs import (
+    DIALOG_MIN_HEIGHT,
+    DIALOG_MIN_WIDTH,
     ConfirmDialog,
     NameDialog,
     NewBot,
@@ -139,6 +141,23 @@ class ModalTest(unittest.TestCase):
             dialog = NameDialog(hidden_root(self), "Rename", "x", checked)
         dark.assert_called_once_with(dialog)
         dialog.destroy()
+
+
+class SizeTest(unittest.TestCase):
+    def test_every_dialog_has_the_same_minimum_size(self) -> None:
+        root = hidden_root(self)
+        dialogs = [
+            NameDialog(root, "Rename", "x", checked),
+            NewBotDialog(root, checked),
+            ConfirmDialog(root, "Delete bot", "Delete?", [("Yes", True)]),
+        ]
+        for dialog in dialogs:
+            with self.subTest(dialog=type(dialog).__name__):
+                self.assertEqual(
+                    tuple(dialog.minsize()),
+                    (DIALOG_MIN_WIDTH, DIALOG_MIN_HEIGHT),
+                )
+            dialog.destroy()
 
 
 class TransientTest(unittest.TestCase):

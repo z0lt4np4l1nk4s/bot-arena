@@ -26,6 +26,8 @@ from arena.gui.widgets import SegmentedSwitch
 
 Validate = Callable[[str], str]
 GRAB_TRIES: Final = 50
+DIALOG_MIN_WIDTH: Final = 460
+DIALOG_MIN_HEIGHT: Final = 200
 # Characters and pixels of the template description.
 DESCRIPTION_WIDTH: Final = 46
 DESCRIPTION_WRAP: Final = 380
@@ -60,6 +62,8 @@ class Dialog(tk.Toplevel):
         super().__init__(owner, background=MIDNIGHT.background)
         self.title(title)
         self.resizable(False, False)
+        # One size for every dialog, however short its text.
+        self.minsize(DIALOG_MIN_WIDTH, DIALOG_MIN_HEIGHT)
         self.transient(owner)
         self.content = tk.Frame(self, background=MIDNIGHT.background)
         self.content.pack(fill="both", expand=True, padx=20, pady=16)
