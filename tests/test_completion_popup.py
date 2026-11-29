@@ -143,6 +143,22 @@ class CompletionKeysTest(unittest.TestCase):
         self.press("Escape")
         self.assertFalse(self.popup_open)
 
+    def test_showing_another_text_closes(self) -> None:
+        # Choosing another bot in the editor replaces the whole text.
+        self.start("x = state.")
+        self.press("space", control=True)
+        self.editor.text = "y = 1"
+        self.assertFalse(self.popup_open)
+
+    def test_a_click_elsewhere_in_the_window_closes(self) -> None:
+        self.start("x = state.")
+        self.press("space", control=True)
+        outside = tk.Frame(self.editor.winfo_toplevel())
+        outside.pack()
+        self.root.update()
+        outside.event_generate("<ButtonPress-1>", when="now")
+        self.assertFalse(self.popup_open)
+
     def test_moving_the_cursor_closes_and_never_corrupts(self) -> None:
         self.start("x = state.me.ca")
         self.press("space", control=True)

@@ -6,6 +6,7 @@ inserts the rest of the chosen name.
 """
 
 import tkinter as tk
+import weakref
 from collections.abc import Sequence
 from typing import Final
 
@@ -59,6 +60,20 @@ class CompletionPopup:
             padx=4,
         )
         self.detail_label.pack(fill="x")
+        # A click anywhere else in the main window closes the list; the
+        # list is a window of its own, so its clicks do not count.
+        # The binding outlives the editor, so it holds the popup only
+        # weakly: a removed editor can still be freed.
+        popup = weakref.ref(self)
+
+        def on_click_elsewhere(_event: object) -> None:
+            alive = popup()
+            if alive is not None and alive.is_open:
+                alive.close()
+
+        text_widget.winfo_toplevel().bind(
+            "<ButtonPress>", on_click_elsewhere, add="+"
+        )
         self.listbox.bind("<ButtonRelease-1>", self._on_click)
         self.listbox.bind("<Double-Button-1>", lambda _event: self.accept())
 

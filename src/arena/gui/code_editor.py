@@ -88,6 +88,8 @@ class CodeEditor(ttk.Frame):
 
     @text.setter
     def text(self, value: str) -> None:
+        # Suggestions for the old text make no sense in the new one.
+        self.completion_popup.close()
         self.text_widget.configure(state="normal")
         self.text_widget.delete("1.0", "end")
         self.text_widget.insert("1.0", value)
