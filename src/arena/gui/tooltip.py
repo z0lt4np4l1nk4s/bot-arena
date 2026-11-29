@@ -16,15 +16,21 @@ TOOLTIP_GAP: Final = 6
 class Tooltip:
     """Shows ``text`` under ``widget`` after the mouse rests on it."""
 
-    def __init__(self, widget: tk.Misc, text: str) -> None:
+    def __init__(
+        self, widget: tk.Misc, text: str, automatic: bool = True
+    ) -> None:
         """Attach a tooltip to ``widget``.
 
         Args:
             widget: The widget to explain.
             text: The explanation.
+            automatic: Show it whenever the mouse rests on the widget;
+                otherwise only when :meth:`show_for` asks (near the
+                mouse), as for one cell of a table.
         """
         self.widget = widget
         self.text = text
+        self.automatic = automatic
         self.shown = False
         self._timer: str | None = None
         self.window = tk.Toplevel(widget)
@@ -42,7 +48,8 @@ class Tooltip:
             pady=4,
         )
         self.label.pack()
-        widget.bind("<Enter>", lambda _event: self._plan(), add="+")
+        if automatic:
+            widget.bind("<Enter>", lambda _event: self._plan(), add="+")
         widget.bind("<Leave>", lambda _event: self.hide(), add="+")
         widget.bind("<ButtonPress>", lambda _event: self.hide(), add="+")
 
@@ -55,6 +62,14 @@ class Tooltip:
         if self.window.winfo_exists():
             self.window.withdraw()
 
+    def show_for(self, text: str) -> None:
+        """Show ``text`` near the mouse soon (unless it already shows)."""
+        if text == self.text and (self.shown or self._timer is not None):
+            return
+        self.text = text
+        self.label.configure(text=text)
+        self._plan()
+
     def _plan(self) -> None:
         """Show the note after a short rest of the mouse."""
         self.hide()
@@ -65,12 +80,16 @@ class Tooltip:
         self._timer = None
         if not self.widget.winfo_exists():
             return
-        left = self.widget.winfo_rootx()
-        top = (
-            self.widget.winfo_rooty()
-            + self.widget.winfo_height()
-            + TOOLTIP_GAP
-        )
+        if self.automatic:
+            left = self.widget.winfo_rootx()
+            top = (
+                self.widget.winfo_rooty()
+                + self.widget.winfo_height()
+                + TOOLTIP_GAP
+            )
+        else:
+            left = self.widget.winfo_pointerx() + 2 * TOOLTIP_GAP
+            top = self.widget.winfo_pointery() + 3 * TOOLTIP_GAP
         self.window.geometry(f"+{left}+{top}")
         self.window.deiconify()
         self.window.lift()

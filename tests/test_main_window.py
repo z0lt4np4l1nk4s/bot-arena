@@ -14,7 +14,7 @@ from arena.bots.library import template_source
 from arena.bots.source import BotSource
 from arena.gui.dialogs import ConfirmDialog, NewBot
 from arena.gui.guide_page import GuidePage
-from arena.gui.main_window import MainWindow, starting_geometry
+from arena.gui.main_window import MainWindow, maximize, starting_geometry
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
 from arena.model.state import ModeKind
 from arena.rules import Rules
@@ -34,6 +34,19 @@ def ttk_buttons(widget: tk.Misc) -> list[str]:
     for child in widget.winfo_children():
         found.extend(ttk_buttons(child))
     return found
+
+
+class MaximizeTest(unittest.TestCase):
+    def test_windows_style_zoom_first(self) -> None:
+        window = mock.Mock()
+        maximize(window)
+        window.state.assert_called_once_with("zoomed")
+
+    def test_falls_back_to_the_x11_attribute(self) -> None:
+        window = mock.Mock()
+        window.state.side_effect = tk.TclError("bad argument")
+        maximize(window)
+        window.attributes.assert_called_once_with("-zoomed", True)
 
 
 class StartingGeometryTest(unittest.TestCase):

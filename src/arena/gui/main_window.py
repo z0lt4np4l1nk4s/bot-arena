@@ -59,6 +59,22 @@ PAGES: Final = (
 )
 
 
+def maximize(window: tk.Tk | tk.Toplevel) -> None:
+    """Fill the screen with the window, keeping its title bar.
+
+    Windows and macOS know the "zoomed" state; X11 window managers use the
+    ``-zoomed`` attribute instead.
+    """
+    try:
+        window.state("zoomed")
+    except tk.TclError:
+        try:
+            window.attributes("-zoomed", True)
+        except tk.TclError:
+            # A window manager that cannot maximise: keep the size.
+            return
+
+
 def starting_geometry(
     screen_width: int, screen_height: int, minimum: tuple[int, int]
 ) -> str:

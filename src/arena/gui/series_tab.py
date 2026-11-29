@@ -14,6 +14,7 @@ from tkinter import ttk
 from typing import Final, Literal
 
 from arena.bots.source import BotSource
+from arena.gui.dialogs import ask_yes_no
 from arena.gui.formatting import (
     bot_result_detail,
     broken_bot_message,
@@ -23,6 +24,7 @@ from arena.gui.formatting import (
 from arena.gui.history_table import short_date
 from arena.gui.play_tab import SEED_DIGITS, parse_seed
 from arena.gui.rounded import RoundedButton
+from arena.gui.table_actions import RowActions
 from arena.gui.theme import (
     HEADING_FONT,
     MIDNIGHT,
@@ -49,7 +51,13 @@ HISTORY_COLUMNS: Final = (
     ("matches", "Matches", 80),
     ("seed", "Start seed", 100),
     ("result", "Result", 160),
+    ("rerun", "", 44),
+    ("delete", "", 44),
 )
+RERUN_SYMBOL: Final = "↻"
+DELETE_SYMBOL: Final = "✕"
+SECOND_COPY: Final = " (second)"
+
 
 CreateSeries = Callable[[BotSource, BotSource, int, int], SeriesRun]
 
@@ -194,6 +202,8 @@ class SeriesTab(ttk.Frame):
                     summary.matches,
                     summary.start_seed,
                     series_result_text(summary),
+                    RERUN_SYMBOL,
+                    DELETE_SYMBOL,
                 ),
             )
             self._saved[item] = summary
@@ -254,6 +264,13 @@ class SeriesTab(ttk.Frame):
         self.history_table = _table(self, HISTORY_COLUMNS)
         self.history_table.pack(fill="both", expand=True)
         self.history_table.bind("<<TreeviewSelect>>", self._on_history_select)
+        self.row_actions = RowActions(
+            self.history_table,
+            {
+                "rerun": ("Run this series again", self._rerun_item),
+                "delete": ("Delete this series", self._delete_item),
+            },
+        )
 
     def _build_result(self) -> None:
         """The first bot's card, the wins, the second bot's card."""
@@ -394,6 +411,48 @@ class SeriesTab(ttk.Frame):
         self.progress_label.configure(
             text=f"{run.finished} / {run.total} matches"
         )
+
+    def rerun(self, summary: SeriesSummary) -> None:
+        """Play a saved series again: same bots, matches and seed."""
+        by_name = {
+            source.name: label for label, source in self._sources.items()
+        }
+        first = summary.first.name
+        second = summary.second.name.removesuffix(SECOND_COPY)
+        for name in (first, second):
+            if name not in by_name:
+                self._show_message(
+                    f"{name} no longer exists, so the series cannot run "
+                    "again.",
+                    "Error.TLabel",
+                )
+                return
+        self.first_combo.set(by_name[first])
+        self.second_combo.set(by_name[second])
+        self.matches_spinbox.set(str(summary.matches))
+        self.seed_entry.delete(0, "end")
+        self.seed_entry.insert(0, str(summary.start_seed))
+        self._start()
+
+    def _rerun_item(self, item: str) -> None:
+        """↻ was clicked on a saved series."""
+        summary = self._saved.get(item)
+        if summary is not None:
+            self.rerun(summary)
+
+    def _delete_item(self, item: str) -> None:
+        """✕ was clicked on a saved series: delete it after asking."""
+        summary = self._saved.get(item)
+        if summary is None or summary.series_id is None:
+            return
+        question = (
+            f"Delete the series {summary.first.name} against "
+            f"{summary.second.name}?"
+        )
+        if not ask_yes_no(self, "Delete series", question):
+            return
+        self.repository.delete_series(summary.series_id)
+        self.refresh_history()
 
     def _on_history_select(self, _event: object) -> None:
         """Show the selected saved series in the cards."""

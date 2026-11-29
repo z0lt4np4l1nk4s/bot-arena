@@ -128,6 +128,16 @@ class HistoryTabTest(unittest.TestCase):
         self.tab.hover("", "")
         self.assertNotIn("hover", self.tab.table.item(second, "tags"))
 
+    def test_actions_have_tooltips(self) -> None:
+        row = self.rows()[0]
+        tip = self.tab.row_actions.tip
+        self.tab.hover(row, "open")
+        self.assertEqual(tip.text, "Open in the viewer")
+        self.tab.hover(row, "delete")
+        self.assertEqual(tip.text, "Delete this match")
+        self.tab.hover(row, "seed")
+        self.assertFalse(tip.shown)
+
     def test_hand_cursor_over_the_actions(self) -> None:
         row = self.rows()[0]
         self.tab.hover(row, "delete")

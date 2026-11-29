@@ -27,6 +27,7 @@ from arena.gui.history_table import (
     winner_tag,
     within_period,
 )
+from arena.gui.table_actions import Actions, RowActions
 from arena.gui.theme import MIDNIGHT
 from arena.gui.widgets import AutoScrollbar, SegmentedSwitch
 from arena.model.state import ModeKind
@@ -131,6 +132,19 @@ class HistoryTab(ttk.Frame):
             self._sort_column, self._descending = column, False
         self.refresh()
 
+    def _actions(self) -> Actions:
+        """What ▶ and ✕ do with a row."""
+        return {
+            "open": (
+                "Open in the viewer",
+                lambda item: self.act_on_cell(item, "open"),
+            ),
+            "delete": (
+                "Delete this match",
+                lambda item: self.act_on_cell(item, "delete"),
+            ),
+        }
+
     def act_on_cell(self, item: str, column: str) -> None:
         """Open or delete the row ``item`` from its action columns."""
         if column not in ACTIONS:
@@ -186,10 +200,10 @@ class HistoryTab(ttk.Frame):
             ("draw", MIDNIGHT.muted),
         ):
             self.duel_table.tag_configure(tag, foreground=colour)
-        self.duel_table.tag_configure("hover", background=MIDNIGHT.hover)
         self._solo_frame, self.solo_table = self._table(SOLO_COLUMNS)
-        self.solo_table.tag_configure("hover", background=MIDNIGHT.hover)
         self._solo_frame.grid_remove()
+        self._duel_actions = RowActions(self.duel_table, self._actions())
+        self._solo_actions = RowActions(self.solo_table, self._actions())
 
     def _table(self, columns: Sequence[str]) -> tuple[ttk.Frame, ttk.Treeview]:
         """A sortable table with a scrollbar, gridded under the bar."""
@@ -222,42 +236,18 @@ class HistoryTab(ttk.Frame):
         scrollbar.grid(row=0, column=1, sticky="ns")
         table.bind("<Double-1>", lambda _event: self.open_selected())
         table.bind("<Return>", lambda _event: self.open_selected())
-        table.bind("<ButtonRelease-1>", self._on_click)
-        table.bind("<Motion>", self._on_motion)
-        table.bind("<Leave>", lambda _event: self.hover("", ""))
         return frame, table
 
+    @property
+    def row_actions(self) -> RowActions:
+        """The ▶ and ✕ of the shown view's table."""
+        if self.mode_switch.selected == SOLO:
+            return self._solo_actions
+        return self._duel_actions
+
     def hover(self, item: str, column: str) -> None:
-        """Light up the row under the mouse; a hand over its actions."""
-        table = self.table
-        for row in table.tag_has("hover"):
-            tags = [tag for tag in table.item(row, "tags") if tag != "hover"]
-            table.item(row, tags=tags)
-        if item:
-            table.item(item, tags=[*table.item(item, "tags"), "hover"])
-        table.configure(cursor="hand2" if column in ACTIONS else "")
-
-    def _on_motion(self, event: "tk.Event[ttk.Treeview]") -> None:
-        """The mouse moved over the table."""
-        table = self.table
-        item = table.identify_row(event.y)
-        number = table.identify_column(event.x)
-        columns = list(table["columns"])
-        index = int(number[1:]) - 1 if number.startswith("#") else -1
-        column = columns[index] if 0 <= index < len(columns) else ""
-        self.hover(item, column if item else "")
-
-    def _on_click(self, event: "tk.Event[ttk.Treeview]") -> None:
-        """A click on ▶ or ✕ opens or deletes that row."""
-        table = self.table
-        item = table.identify_row(event.y)
-        number = table.identify_column(event.x)
-        if not item or not number.startswith("#"):
-            return
-        index = int(number[1:]) - 1
-        columns = list(table["columns"])
-        if 0 <= index < len(columns):
-            self.act_on_cell(item, columns[index])
+        """Light up the row under the mouse; a hand and a tooltip on ▶ ✕."""
+        self.row_actions.hover(item, column)
 
     def _on_mode(self, option: str) -> None:
         """Show the other view."""

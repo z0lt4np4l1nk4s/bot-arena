@@ -1,10 +1,12 @@
 """Tests for the Series tab: settings, progress, results and history."""
 
+import dataclasses
 import tempfile
 import unittest
 from concurrent.futures import Executor, ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 from applications import wait_for
 from arena.bots.source import BotSource
@@ -146,6 +148,43 @@ class SeriesTabTest(unittest.TestCase):
         self.assertEqual(
             self.tab.history_table.set(row, "result"), "9 : 1, 2 draws"
         )
+
+    def saved_row(self) -> str:
+        self.repository.save_series(SUMMARY)
+        self.tab.refresh_history()
+        return str(self.tab.history_table.get_children()[0])
+
+    def test_history_rows_end_with_rerun_and_delete(self) -> None:
+        row = self.saved_row()
+        self.assertEqual(self.tab.history_table.set(row, "rerun"), "↻")
+        self.assertEqual(self.tab.history_table.set(row, "delete"), "✕")
+
+    def test_delete_asks_and_removes_the_series(self) -> None:
+        row = self.saved_row()
+        with mock.patch("arena.gui.series_tab.ask_yes_no", return_value=False):
+            self.tab.row_actions.act(row, "delete")
+        self.assertEqual(len(self.repository.list_series()), 1)
+        with mock.patch("arena.gui.series_tab.ask_yes_no", return_value=True):
+            self.tab.row_actions.act(row, "delete")
+        self.assertEqual(self.repository.list_series(), [])
+        self.assertEqual(self.tab.history_table.get_children(), ())
+
+    def test_rerun_plays_the_same_series_again(self) -> None:
+        row = self.saved_row()
+        self.tab.row_actions.act(row, "rerun")
+        self.assertEqual(self.created, [("Hard", "Medium", 12, 77)])
+        self.assertTrue(self.run_to_the_end())
+
+    def test_rerun_of_a_bot_that_is_gone_says_so(self) -> None:
+        gone = dataclasses.replace(
+            SUMMARY, first=dataclasses.replace(SUMMARY.first, name="ghost")
+        )
+        self.repository.save_series(gone)
+        self.tab.refresh_history()
+        row = str(self.tab.history_table.get_children()[0])
+        self.tab.row_actions.act(row, "rerun")
+        self.assertEqual(self.created, [])
+        self.assertIn("ghost", self.message())
 
     def test_selecting_history_row_shows_its_result(self) -> None:
         self.repository.save_series(SUMMARY)

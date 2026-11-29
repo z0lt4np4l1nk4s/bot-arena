@@ -28,6 +28,7 @@ from arena.errors import ArenaError
 from arena.gui.main_window import (
     MINIMUM_SIZE,
     MainWindow,
+    maximize,
     starting_geometry,
 )
 from arena.gui.sounds import SoundEffects, choose_player
@@ -88,6 +89,7 @@ def run_window(application: Application) -> int:
             root.winfo_screenwidth(), root.winfo_screenheight(), MINIMUM_SIZE
         )
     )
+    maximize(root)
     MainWindow(root, application, SoundEffects(choose_player()))
     root.mainloop()
     return 0
