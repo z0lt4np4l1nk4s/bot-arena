@@ -89,6 +89,9 @@ class IconButtonTest(unittest.TestCase):
         )
         self.assertEqual(button.cget("background"), MIDNIGHT.sidebar)
 
+    def test_icon_button_has_a_tooltip(self) -> None:
+        self.assertEqual(self.button.tip.text, "Play")
+
     def test_icon_button_default_background_is_surface(self) -> None:
         self.assertEqual(self.button.cget("background"), MIDNIGHT.surface)
 

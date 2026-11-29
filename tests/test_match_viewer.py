@@ -154,19 +154,13 @@ class MatchViewerTest(unittest.TestCase):
         self.root.update_idletasks()
         self.assertEqual(self.viewer.map_canvas.find_withtag("effect"), drawn)
 
-    def test_hint_label_keeps_its_width(self) -> None:
-        # A hint that changed the bar's layout moved the button away
-        # from the mouse, which hid the hint again: the bar flickered.
-        tooltips = [
-            button.tooltip
-            for button in (
-                *self.viewer.buttons,
-                self.viewer.sound_button,
-                self.viewer.log_button,
-            )
-        ]
-        width = int(self.viewer.hint_label.cget("width"))
-        self.assertGreaterEqual(width, max(len(text) for text in tooltips))
+    def test_buttons_explain_themselves_in_tooltips(self) -> None:
+        # Hints are tooltips by the button, not a line in the bar (a hint
+        # that changed the bar's layout made it flicker).
+        self.assertFalse(hasattr(self.viewer, "hint_label"))
+        self.assertEqual(
+            self.viewer.log_button.tip.text, "Show or hide the log"
+        )
 
     def test_sound_button_mutes(self) -> None:
         self.viewer.sound_button.invoke()

@@ -19,6 +19,7 @@ from arena.gui.theme import (
     MIDNIGHT,
     SMALL_FONT,
 )
+from arena.gui.widgets import AutoScrollbar
 
 SEARCH_ICON_SIZE: Final = 16
 
@@ -71,13 +72,13 @@ class GuidePage(ttk.Frame):
         """The search field and how many places it found."""
         row = ttk.Frame(self)
         row.pack(fill="x", pady=(0, 12))
-        field = RoundedPanel(row, fill=MIDNIGHT.input, padding=6)
+        field = RoundedPanel(row, fill=MIDNIGHT.surface, padding=8)
         field.pack(side="left")
         icon = tk.Canvas(
             field.inner,
             width=SEARCH_ICON_SIZE,
             height=SEARCH_ICON_SIZE,
-            background=MIDNIGHT.input,
+            background=MIDNIGHT.surface,
             highlightthickness=0,
         )
         draw_icon(icon, IconName.SEARCH, SEARCH_ICON_SIZE, MIDNIGHT.muted)
@@ -86,7 +87,7 @@ class GuidePage(ttk.Frame):
             field.inner,
             width=32,
             font=BODY_FONT,
-            background=MIDNIGHT.input,
+            background=MIDNIGHT.surface,
             foreground=MIDNIGHT.text,
             insertbackground=MIDNIGHT.text,
             relief="flat",
@@ -116,7 +117,7 @@ class GuidePage(ttk.Frame):
             spacing3=2,
             cursor="arrow",
         )
-        scrollbar = ttk.Scrollbar(
+        scrollbar = AutoScrollbar(
             area, orient="vertical", command=self.text.yview
         )
         self.text.configure(yscrollcommand=scrollbar.set)

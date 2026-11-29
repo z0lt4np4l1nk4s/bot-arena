@@ -181,7 +181,7 @@ class MainWindow:
         # never moves the keyboard focus into a page that is not shown.
         if self._shown is not tab:
             self._shown.grid_remove()
-        tab.grid()
+        tab.grid(row=0, column=0, sticky="nsew")
         self._shown = tab
         self.menu.select(key)
         self._refresh_shown(tab)
@@ -204,15 +204,11 @@ class MainWindow:
         self._pages = pages
         self._keys = {str(page): key for key, page in pages.items()}
         for number, (key, title, icon) in enumerate(PAGES, start=1):
-            pages[key].grid(row=0, column=0, sticky="nsew")
             self.menu.add_item(key, title, icon)
             self.window.bind(
                 f"<Control-Key-{number}>", self._make_shortcut(key)
             )
         self._fix_content_size()
-        for page in pages.values():
-            if page is not self.play_tab:
-                page.grid_remove()
         self.show_tab(self.play_tab)
 
     def _fix_content_size(self) -> None:
@@ -221,10 +217,13 @@ class MainWindow:
         Without this the window would change size with every page, now
         that only the shown page is in the grid.
         """
+        # Measured without putting the pages on screen, so none of them
+        # flashes up while the window opens.
         self.content.update_idletasks()
+        pages = self._pages.values()
         self.content.configure(
-            width=self.content.winfo_reqwidth(),
-            height=self.content.winfo_reqheight(),
+            width=max(page.winfo_reqwidth() for page in pages),
+            height=max(page.winfo_reqheight() for page in pages),
         )
         self.content.grid_propagate(False)
 

@@ -305,7 +305,7 @@ class SeriesTab(ttk.Frame):
             seed.body,
             "Random",
             self._new_random_seed,
-            kind="plain",
+            kind="ghost",
             background=MIDNIGHT.surface,
         )
         self.random_button.pack(side="left", padx=(6, 0))

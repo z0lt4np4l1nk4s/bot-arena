@@ -48,6 +48,64 @@ def accept_only_digits(entry: ttk.Entry, longest: int) -> None:
     entry.configure(validate="key", validatecommand=(command, "%P"))
 
 
+class AutoScrollbar(ttk.Scrollbar):
+    """A scrollbar that is only there when there is something to scroll.
+
+    It works with ``grid`` and ``pack``: it takes itself out when the
+    whole content fits and puts itself back, in the same place, when it
+    does not.
+    """
+
+    def __init__(
+        self,
+        master: tk.Misc,
+        orient: Literal["horizontal", "vertical"] = "vertical",
+        command: Callable[..., tuple[float, float] | None] | str = "",
+    ) -> None:
+        """Create the scrollbar; place it with grid or pack as usual."""
+        super().__init__(master, orient=orient, command=command)
+        self._manager = ""
+        self._pack_options: dict[str, object] = {}
+
+    def set(self, first: float | str, last: float | str) -> None:
+        """Move the slider, and hide or show the scrollbar as needed."""
+        fits = float(first) <= 0.0 and float(last) >= 1.0
+        manager = self.winfo_manager()
+        if fits and manager:
+            self._hide(manager)
+        elif not fits and not manager and self._manager:
+            self._show()
+        super().set(first, last)
+
+    def _hide(self, manager: str) -> None:
+        """Take the scrollbar out of its layout, remembering where."""
+        self._manager = manager
+        if manager == "pack":
+            options = dict(self.pack_info())
+            options["in_"] = options.pop("in")
+            self._pack_options = options
+            self.pack_forget()
+        else:
+            self.grid_remove()
+
+    def _show(self) -> None:
+        """Put the scrollbar back where it was."""
+        if self._manager != "pack":
+            self.grid()
+            return
+        container = self._pack_options["in_"]
+        siblings = [
+            widget
+            for widget in getattr(container, "pack_slaves", list)()
+            if widget is not self
+        ]
+        # Packed before the others again, so it gets its room first.
+        options = dict(self._pack_options)
+        if siblings:
+            options["before"] = siblings[0]
+        self.pack(**options)  # type: ignore[arg-type]
+
+
 class SegmentedSwitch(RoundedPanel):
     """Options side by side, exactly one of them selected.
 

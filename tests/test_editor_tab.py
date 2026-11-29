@@ -78,6 +78,13 @@ class EditorTabTest(unittest.TestCase):
             self.listed(), ["Easy", "Hard", "Medium", "alpha", "beta"]
         )
 
+    def test_editor_starts_with_the_empty_template(self) -> None:
+        self.assertIsNone(self.tab.current_name)
+        self.assertIn("def decide", self.tab.editor.text)
+        self.assertIn("Action.wait", self.tab.editor.text)
+        self.tab.editor.text_widget.insert("1.0", "typed")
+        self.assertNotIn("typed", self.tab.editor.text)
+
     def test_builtin_bot_is_read_only(self) -> None:
         self.tab.select_bot("Hard")
         self.assertIn("class HardBot", self.tab.editor.text)

@@ -13,10 +13,12 @@ from typing import Final
 from arena.gui.icons import IconButton, IconName, draw_icon
 from arena.gui.rounded import RoundedPanel
 from arena.gui.theme import BODY_FONT, MIDNIGHT, SMALL_FONT
+from arena.gui.widgets import AutoScrollbar
 
 LIST_WIDTH: Final = 240
 SEARCH_ICON_SIZE: Final = 16
 NO_MATCH: Final = "No bot matches"
+PLACEHOLDER: Final = "Search bots"
 
 
 @dataclass(frozen=True)
@@ -141,23 +143,26 @@ class BotList(ttk.Frame):
             row.set_selected(row_entry == entry)
 
     def _build(self) -> None:
-        """The search field, the scrolling rows and the hint line."""
-        search = RoundedPanel(self, fill=MIDNIGHT.input, padding=6)
-        search.pack(fill="x", pady=(0, 8))
+        """The search field and the scrolling rows."""
+        # The surface colour sets the field apart from the page.
+        self.search_field = RoundedPanel(
+            self, fill=MIDNIGHT.surface, padding=8
+        )
+        self.search_field.pack(fill="x", pady=(0, 8))
         icon = tk.Canvas(
-            search.inner,
+            self.search_field.inner,
             width=SEARCH_ICON_SIZE,
             height=SEARCH_ICON_SIZE,
-            background=MIDNIGHT.input,
+            background=MIDNIGHT.surface,
             highlightthickness=0,
         )
         draw_icon(icon, IconName.SEARCH, SEARCH_ICON_SIZE, MIDNIGHT.muted)
-        icon.pack(side="left", padx=(2, 6))
+        icon.pack(side="left", padx=(2, 8))
         self.search_entry = tk.Entry(
-            search.inner,
+            self.search_field.inner,
             textvariable=self.search_variable,
             font=BODY_FONT,
-            background=MIDNIGHT.input,
+            background=MIDNIGHT.surface,
             foreground=MIDNIGHT.text,
             insertbackground=MIDNIGHT.text,
             relief="flat",
@@ -167,6 +172,18 @@ class BotList(ttk.Frame):
         self.search_entry.bind(
             "<Escape>", lambda _event: self.search_variable.set("")
         )
+        self.placeholder_label = tk.Label(
+            self.search_field.inner,
+            text=PLACEHOLDER,
+            font=BODY_FONT,
+            background=MIDNIGHT.surface,
+            foreground=MIDNIGHT.muted,
+            cursor="xterm",
+        )
+        self.placeholder_label.bind(
+            "<Button-1>", lambda _event: self.search_entry.focus_set()
+        )
+        self._show_placeholder()
         area = ttk.Frame(self)
         area.pack(fill="both", expand=True)
         self._canvas = tk.Canvas(
@@ -175,7 +192,7 @@ class BotList(ttk.Frame):
             highlightthickness=0,
             width=LIST_WIDTH,
         )
-        scrollbar = ttk.Scrollbar(
+        scrollbar = AutoScrollbar(
             area, orient="vertical", command=self._canvas.yview
         )
         self._canvas.configure(yscrollcommand=scrollbar.set)
@@ -206,14 +223,6 @@ class BotList(ttk.Frame):
             background=MIDNIGHT.background,
             foreground=MIDNIGHT.muted,
         )
-        self.hint_label = tk.Label(
-            self,
-            font=SMALL_FONT,
-            background=MIDNIGHT.background,
-            foreground=MIDNIGHT.muted,
-            anchor="w",
-        )
-        self.hint_label.pack(fill="x", pady=(6, 0))
 
     def _make_row(self, entry: BotEntry) -> BotRow:
         """A row with the actions that fit the bot."""
@@ -242,9 +251,6 @@ class BotList(ttk.Frame):
         row = BotRow(self._rows_frame, entry, actions)
         for widget in (row, row.inner, row.name_label, row.tag_label):
             widget.bind("<Button-1>", self._make_open(entry))
-        for button in row.buttons.values():
-            button.bind("<Enter>", self._make_hint(button.tooltip), add="+")
-            button.bind("<Leave>", self._make_hint(""), add="+")
         return row
 
     def _make_open(
@@ -257,16 +263,18 @@ class BotList(ttk.Frame):
 
         return open_bot
 
-    def _make_hint(self, text: str) -> Callable[["tk.Event[tk.Misc]"], None]:
-        """A hover handler that writes ``text`` in the hint line."""
-
-        def show(_event: "tk.Event[tk.Misc]") -> None:
-            self.hint_label.configure(text=text)
-
-        return show
+    def _show_placeholder(self) -> None:
+        """Show "Search bots" in the empty field, and hide it otherwise."""
+        if self.search_variable.get():
+            self.placeholder_label.place_forget()
+        else:
+            self.placeholder_label.place(
+                in_=self.search_entry, x=0, rely=0.5, anchor="w"
+            )
 
     def _show_rows(self) -> None:
         """Show the rows that match the search, in order."""
+        self._show_placeholder()
         self.shown = matching_bots(self._entries, self.search_variable.get())
         for row in self.rows.values():
             row.pack_forget()

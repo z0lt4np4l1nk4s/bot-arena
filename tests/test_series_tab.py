@@ -95,6 +95,9 @@ class SeriesTabTest(unittest.TestCase):
         self.assertEqual(first.stripe_colour, MIDNIGHT.blue)
         self.assertEqual(second.stripe_colour, MIDNIGHT.red)
 
+    def test_random_button_stands_out_from_its_card(self) -> None:
+        self.assertNotEqual(self.tab.random_button.fill, MIDNIGHT.surface)
+
     def test_seed_field_takes_only_digits(self) -> None:
         self.tab.seed_entry.delete(0, "end")
         self.tab.seed_entry.insert(0, "x9")

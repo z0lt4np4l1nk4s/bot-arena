@@ -1,12 +1,21 @@
 """Tests for the custom widgets: segmented switch, card and side menu."""
 
+import tkinter as tk
 import unittest
 
+from applications import wait_for
 from arena.gui.icons import IconName
 from arena.gui.rounded import RoundedPanel
 from arena.gui.theme import MIDNIGHT
-from arena.gui.widgets import Card, SegmentedSwitch, SideMenu, is_digits
-from gui_support import click, hidden_root, item_option
+from arena.gui.tooltip import Tooltip
+from arena.gui.widgets import (
+    AutoScrollbar,
+    Card,
+    SegmentedSwitch,
+    SideMenu,
+    is_digits,
+)
+from gui_support import click, hidden_root, item_option, run_binding
 
 
 class SegmentedSwitchTest(unittest.TestCase):
@@ -66,6 +75,42 @@ class DigitsOnlyTest(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertIs(is_digits(text, 19), allowed)
+
+
+class AutoScrollbarTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = hidden_root(self)
+
+    def test_grid_scrollbar_hides_when_all_fits(self) -> None:
+        frame = tk.Frame(self.root)
+        bar = AutoScrollbar(frame, orient="vertical")
+        bar.grid(row=0, column=0, sticky="ns")
+        bar.set(0.0, 1.0)
+        self.assertEqual(bar.winfo_manager(), "")
+        bar.set(0.2, 0.6)
+        self.assertEqual(bar.winfo_manager(), "grid")
+
+    def test_pack_scrollbar_hides_and_comes_back(self) -> None:
+        frame = tk.Frame(self.root)
+        bar = AutoScrollbar(frame, orient="vertical")
+        bar.pack(side="right", fill="y")
+        bar.set(0.0, 1.0)
+        self.assertEqual(bar.winfo_manager(), "")
+        bar.set(0.0, 0.5)
+        self.assertEqual(bar.winfo_manager(), "pack")
+        self.assertEqual(bar.pack_info()["side"], "right")
+
+
+class TooltipTest(unittest.TestCase):
+    def test_tooltip_shows_after_hovering_and_hides(self) -> None:
+        root = hidden_root(self)
+        label = tk.Label(root, text="x")
+        tip = Tooltip(label, "Next turn")
+        run_binding(label, "<Enter>")
+        self.assertTrue(wait_for(lambda: tip.shown, 3, root.update))
+        self.assertEqual(tip.label.cget("text"), "Next turn")
+        run_binding(label, "<Leave>")
+        self.assertFalse(tip.shown)
 
 
 class CardTest(unittest.TestCase):

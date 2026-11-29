@@ -13,6 +13,7 @@ from applications import add_broken_bot, make_application, wait_for
 from arena.bots.library import template_source
 from arena.bots.source import BotSource
 from arena.gui.dialogs import ConfirmDialog, NewBot
+from arena.gui.guide_page import GuidePage
 from arena.gui.main_window import MainWindow, starting_geometry
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
 from arena.model.state import ModeKind
@@ -247,6 +248,13 @@ class MainWindowTest(unittest.TestCase):
             with self.subTest(page=str(page)):
                 self.assertEqual(page.winfo_manager(), "")
         self.assertEqual(window.history_tab.winfo_manager(), "grid")
+
+    def test_other_pages_do_not_flash_at_start(self) -> None:
+        # Only Play is put on screen while the window is built; the other
+        # pages are only measured.
+        with mock.patch.object(GuidePage, "grid") as grid:
+            self.open_window()
+        grid.assert_not_called()
 
     def test_play_is_shown_first(self) -> None:
         window = self.open_window()

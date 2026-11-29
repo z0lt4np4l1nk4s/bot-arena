@@ -202,6 +202,10 @@ def _create_fonts(root: tk.Misc) -> None:
     family = font.nametofont("TkDefaultFont", root=root).actual("family")
     fixed = font.nametofont("TkFixedFont", root=root).actual("family")
     fonts = [*_TEXT_FONTS, (CODE_FONT, 11, "normal")]
+    # Entries and drop-down lists use Tk's text font: same size as body.
+    root.tk.call(
+        "font", "configure", "TkTextFont", "-family", family, "-size", 11
+    )
     for name, size, weight in fonts:
         chosen = fixed if name == CODE_FONT else family
         command = "configure" if name in existing else "create"

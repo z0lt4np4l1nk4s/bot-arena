@@ -286,7 +286,8 @@ class EditorTab(ttk.Frame):
         self._current_is_builtin = False
         self.toast.hide()
         self.editor.set_read_only(True)
-        self.editor.text = ""
+        # A look at what a bot is, until one is chosen or created.
+        self.editor.text = template_source("Empty", "my_bot")
         self.bot_list.select(None)
         self._update_buttons()
         self._update_title()

@@ -83,6 +83,22 @@ class BotListTest(unittest.TestCase):
         self.assertNotEqual(self.list.empty_label.winfo_manager(), "")
         self.assertEqual(self.list.empty_label.cget("text"), "No bot matches")
 
+    def test_search_shows_a_placeholder_until_typing(self) -> None:
+        placeholder = self.list.placeholder_label
+        self.assertEqual(placeholder.cget("text"), "Search bots")
+        self.assertNotEqual(placeholder.winfo_manager(), "")
+        self.search("sn")
+        self.assertEqual(placeholder.winfo_manager(), "")
+        self.search("")
+        self.assertNotEqual(placeholder.winfo_manager(), "")
+
+    def test_search_field_stands_out_from_the_page(self) -> None:
+        self.assertEqual(self.list.search_field.fill, MIDNIGHT.surface)
+
+    def test_row_icons_have_tooltips(self) -> None:
+        button = self.list.rows[ENTRIES[2]].buttons["rename"]
+        self.assertEqual(button.tip.text, "Rename my_runner")
+
     def test_escape_clears_the_search(self) -> None:
         self.search("sni")
         run_binding(self.list.search_entry, "<Escape>")

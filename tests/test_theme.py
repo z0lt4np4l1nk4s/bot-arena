@@ -67,6 +67,11 @@ class ThemeTest(unittest.TestCase):
                 size = font.nametofont(name, root=self.root).cget("size")
                 self.assertGreaterEqual(size, smallest)
 
+    def test_input_text_matches_body_text(self) -> None:
+        text = font.nametofont("TkTextFont", root=self.root)
+        body = font.nametofont(BODY_FONT, root=self.root)
+        self.assertEqual(text.cget("size"), body.cget("size"))
+
     def test_title_style_makes_text_larger(self) -> None:
         # A font from the option database would override the styles'
         # fonts and leave every title as small as body text.

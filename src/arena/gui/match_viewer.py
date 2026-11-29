@@ -28,6 +28,7 @@ from arena.gui.playback import (
 from arena.gui.scoreboard import Scoreboard
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
 from arena.gui.theme import ACTION_COLOURS, MIDNIGHT, SIDE_LIGHT_COLOURS
+from arena.gui.widgets import AutoScrollbar
 from arena.model.side import Side
 from arena.model.state import GameState, ModeKind
 from arena.rules import Rules
@@ -264,12 +265,6 @@ class MatchViewer(ttk.Frame):
         # Sound and the log can be switched even when no match is shown.
         self.buttons.remove(self.sound_button)
         self.buttons.remove(self.log_button)
-        # A fixed width: a hint that resized the bar would move the button
-        # away from the mouse, hide the hint again and flicker.
-        self.hint_label = ttk.Label(
-            controls, style="CardMuted.TLabel", width=HINT_WIDTH, anchor="w"
-        )
-        self.hint_label.pack(side="right", padx=8)
 
     def _button(
         self,
@@ -278,19 +273,9 @@ class MatchViewer(ttk.Frame):
         tooltip: str,
         command: Callable[[], None],
     ) -> IconButton:
-        """An icon button whose description appears under the map."""
+        """An icon button; its tooltip says what it does."""
         button = IconButton(parent, icon, command, tooltip)
         button.pack(side="left", padx=2)
-        button.bind(
-            "<Enter>",
-            lambda _event: self.hint_label.configure(text=tooltip),
-            add="+",
-        )
-        button.bind(
-            "<Leave>",
-            lambda _event: self.hint_label.configure(text=""),
-            add="+",
-        )
         self.buttons.append(button)
         return button
 
@@ -325,7 +310,7 @@ class MatchViewer(ttk.Frame):
             )
         self.log.tag_configure("problem", foreground=PROBLEM_COLOUR)
         self.log.tag_configure("current", background=CURRENT_BACKGROUND)
-        scrollbar = ttk.Scrollbar(
+        scrollbar = AutoScrollbar(
             frame, orient="vertical", command=self.log.yview
         )
         self.log.configure(yscrollcommand=scrollbar.set)

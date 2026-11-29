@@ -25,6 +25,7 @@ from arena.gui.theme import (
     MIDNIGHT,
     SMALL_FONT,
 )
+from arena.gui.widgets import AutoScrollbar
 
 REFRESH_DELAY_MS: Final = 150
 INDENT: Final = "    "
@@ -215,8 +216,8 @@ class CodeEditor(ttk.Frame):
             selectforeground=MIDNIGHT.text,
             inactiveselectbackground=EDITOR_SELECTION,
         )
-        scrollbar = ttk.Scrollbar(self, orient="vertical")
-        horizontal = ttk.Scrollbar(
+        scrollbar = AutoScrollbar(self, orient="vertical")
+        horizontal = AutoScrollbar(
             self, orient="horizontal", command=self.text_widget.xview
         )
         scrollbar.configure(command=self._scroll_both)

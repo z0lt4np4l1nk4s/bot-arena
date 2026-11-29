@@ -28,7 +28,7 @@ from arena.gui.history_table import (
     within_period,
 )
 from arena.gui.theme import MIDNIGHT
-from arena.gui.widgets import SegmentedSwitch
+from arena.gui.widgets import AutoScrollbar, SegmentedSwitch
 from arena.model.state import ModeKind
 from arena.rules import DEFAULT_RULES
 from arena.storage.records import MatchSummary, RecordedMatch
@@ -212,7 +212,7 @@ class HistoryTab(ttk.Frame):
                 stretch=column in STRETCHED,
                 anchor="center" if column in ACTIONS else "w",
             )
-        scrollbar = ttk.Scrollbar(
+        scrollbar = AutoScrollbar(
             frame, orient="vertical", command=table.yview
         )
         table.configure(yscrollcommand=scrollbar.set)

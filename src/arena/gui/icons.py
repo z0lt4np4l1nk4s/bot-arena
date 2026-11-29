@@ -12,6 +12,7 @@ from types import MappingProxyType
 from typing import Final, TypeAlias
 
 from arena.gui.theme import MIDNIGHT
+from arena.gui.tooltip import Tooltip
 
 Polygon: TypeAlias = tuple[tuple[float, float], ...]
 
@@ -237,6 +238,7 @@ class IconButton(tk.Canvas):
         self.icon = icon
         self.command = command
         self.tooltip = tooltip
+        self.tip = Tooltip(self, tooltip)
         self.enabled = True
         self._size = BUTTON_SIZE
         self.bind(
