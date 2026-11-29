@@ -1,7 +1,7 @@
 """The registry of built-in bots, filled by a class decorator."""
 
 import importlib
-from typing import TypeVar
+from typing import Final, TypeVar
 
 from arena.bots.protocol import Bot
 
@@ -33,6 +33,30 @@ def register_builtin(bot_class: type[B]) -> type[B]:
         raise TypeError(message)
     _registry[name] = bot_class
     return bot_class
+
+
+# Built-in bots are listed from the easiest to the hardest.
+BUILTIN_ORDER: Final = ("Easy", "Medium", "Hard")
+
+
+def bot_order(name: str) -> tuple[int, str]:
+    """Sort key: built-in bots by difficulty, then the rest by name.
+
+    >>> sorted(["zed", "Hard", "alpha", "Easy", "Medium"], key=bot_order)
+    ['Easy', 'Medium', 'Hard', 'alpha', 'zed']
+    """
+    if name in BUILTIN_ORDER:
+        return BUILTIN_ORDER.index(name), ""
+    return len(BUILTIN_ORDER), name.casefold()
+
+
+def builtin_names() -> list[str]:
+    """The names of the built-in bots, easiest first.
+
+    >>> builtin_names()
+    ['Easy', 'Medium', 'Hard']
+    """
+    return sorted(builtin_bots(), key=bot_order)
 
 
 def builtin_bots() -> dict[str, type[Bot]]:

@@ -24,7 +24,7 @@ class DateFieldTest(unittest.TestCase):
         self.changes = 0
         self.field = DateField(
             hidden_root(self),
-            "From",
+            "All dates",
             self.count_change,
             today=date(2026, 11, 29),
         )
@@ -34,13 +34,13 @@ class DateFieldTest(unittest.TestCase):
 
     def test_starts_empty_with_its_placeholder(self) -> None:
         self.assertIsNone(self.field.value)
-        self.assertEqual(self.field.button.text, "From")
+        self.assertEqual(self.field.button.text, "All dates")
 
     def test_picking_a_day_sets_the_date(self) -> None:
         popup = self.field.open_calendar()
         popup.pick(15)
         self.assertEqual(self.field.value, date(2026, 11, 15))
-        self.assertEqual(self.field.button.text, "From 15.11.2026")
+        self.assertEqual(self.field.button.text, "15.11.2026")
         self.assertEqual(self.changes, 1)
         self.assertFalse(popup.winfo_exists())
 
@@ -65,7 +65,7 @@ class DateFieldTest(unittest.TestCase):
         popup = self.field.open_calendar()
         popup.clear_button.invoke()
         self.assertIsNone(self.field.value)
-        self.assertEqual(self.field.button.text, "From")
+        self.assertEqual(self.field.button.text, "All dates")
 
 
 if __name__ == "__main__":

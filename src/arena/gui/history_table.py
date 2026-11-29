@@ -5,6 +5,7 @@ from datetime import date, datetime
 from types import MappingProxyType
 from typing import Final
 
+from arena.bots.registry import bot_order
 from arena.gui.formatting import result_text
 from arena.model.side import Side
 from arena.model.state import ModeKind
@@ -189,7 +190,7 @@ def filter_summaries(
 
 
 def bot_names(summaries: Iterable[MatchSummary]) -> list[str]:
-    """Every bot that played, once, in alphabetical order.
+    """Every bot that played, once: built-in ones first, then by name.
 
     >>> summary = MatchSummary(
     ...     None, datetime(2026, 1, 1), ModeKind.DUEL, 1,
@@ -200,4 +201,4 @@ def bot_names(summaries: Iterable[MatchSummary]) -> list[str]:
     ['Easy', 'Hard']
     """
     names = {name for summary in summaries for name in summary.bots.values()}
-    return sorted(names, key=str.casefold)
+    return sorted(names, key=bot_order)

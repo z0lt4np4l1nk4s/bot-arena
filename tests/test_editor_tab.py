@@ -76,7 +76,7 @@ class EditorTabTest(unittest.TestCase):
 
     def test_lists_builtins_first_then_user_bots(self) -> None:
         self.assertEqual(
-            self.listed(), ["Easy", "Hard", "Medium", "alpha", "beta"]
+            self.listed(), ["Easy", "Medium", "Hard", "alpha", "beta"]
         )
 
     def test_no_message_line_under_the_code(self) -> None:

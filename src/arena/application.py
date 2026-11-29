@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from arena.bots.library import UserBotLibrary
-from arena.bots.registry import builtin_bots
+from arena.bots.registry import builtin_names
 from arena.bots.source import BotSource
 from arena.engine.modes import GameMode
 from arena.model.side import Side
@@ -73,7 +73,7 @@ class Application:
 
     def bot_sources(self) -> list[BotSource]:
         """The built-in bots, then every user bot file, by name."""
-        builtins = [BotSource.builtin(name) for name in sorted(builtin_bots())]
+        builtins = [BotSource.builtin(name) for name in builtin_names()]
         users = (
             BotSource.from_file(self.library.path_of(name))
             for name in self.library.names()

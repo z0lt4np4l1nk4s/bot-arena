@@ -20,7 +20,7 @@ from arena.bots.library import (
     template_source,
     with_bot_name,
 )
-from arena.bots.registry import builtin_bots
+from arena.bots.registry import builtin_bots, builtin_names
 from arena.errors import BotFileError
 from arena.gui.bot_list import BotEntry, BotList
 from arena.gui.code_editor import CodeEditor
@@ -90,7 +90,7 @@ class EditorTab(ttk.Frame):
 
     def refresh(self) -> None:
         """List the bots again, keeping the search and the open bot."""
-        entries = [BotEntry(name, True) for name in sorted(builtin_bots())]
+        entries = [BotEntry(name, True) for name in builtin_names()]
         entries += [BotEntry(name, False) for name in self.library.names()]
         self.bot_list.set_bots(entries)
         self._select_in_list()

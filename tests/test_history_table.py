@@ -184,7 +184,7 @@ class FilterTest(unittest.TestCase):
         self.assertEqual(ids(filter_summaries(ALL, None, None)), [1, 2, 3])
 
     def test_bot_names_are_unique_and_sorted(self) -> None:
-        self.assertEqual(bot_names(ALL), ["Easy", "Hard", "Medium", "my_bot"])
+        self.assertEqual(bot_names(ALL), ["Easy", "Medium", "Hard", "my_bot"])
 
 
 if __name__ == "__main__":

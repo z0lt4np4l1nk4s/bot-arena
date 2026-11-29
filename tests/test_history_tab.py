@@ -96,7 +96,7 @@ class HistoryTabTest(unittest.TestCase):
 
     def test_bot_filter_lists_every_bot(self) -> None:
         values = list(self.tab.bot_combo.cget("values"))
-        self.assertEqual(values, ["All bots", "Easy", "Hard", "Medium"])
+        self.assertEqual(values, ["All bots", "Easy", "Medium", "Hard"])
 
     def test_bot_filter_limits_rows(self) -> None:
         self.tab.mode_switch.select("Solo")
@@ -198,8 +198,7 @@ class HistoryTabTest(unittest.TestCase):
     def test_filters_sit_next_to_the_switch(self) -> None:
         for widget in (
             self.tab.bot_combo,
-            self.tab.from_field,
-            self.tab.to_field,
+            self.tab.date_field,
         ):
             with self.subTest(widget=widget):
                 self.assertEqual(widget.pack_info()["side"], "left")
@@ -215,11 +214,13 @@ class HistoryTabTest(unittest.TestCase):
         self.repository.save_match(old)
         self.tab.refresh()
         self.assertEqual(self.column("seed"), ["10", "9", "8"])
-        self.tab.from_field.set_value(date(2026, 11, 11))
-        self.assertEqual(self.column("seed"), ["10", "9"])
-        self.tab.from_field.set_value(None)
-        self.tab.to_field.set_value(date(2026, 11, 5))
+        # One day only: the matches played on it.
+        self.tab.date_field.set_value(date(2026, 11, 1))
         self.assertEqual(self.column("seed"), ["8"])
+        self.tab.date_field.set_value(date(2026, 11, 5))
+        self.assertEqual(self.column("seed"), [])
+        self.tab.date_field.set_value(None)
+        self.assertEqual(self.column("seed"), ["10", "9", "8"])
 
     def test_no_open_or_delete_buttons_above_the_table(self) -> None:
         self.assertFalse(hasattr(self.tab, "open_button"))

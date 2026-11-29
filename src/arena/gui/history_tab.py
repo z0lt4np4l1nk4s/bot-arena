@@ -107,11 +107,11 @@ class HistoryTab(ttk.Frame):
         if self._sort_column not in columns or self._sort_column == "record":
             self._sort_column, self._descending = "date", True
         mode = ModeKind.SOLO if solo else ModeKind.DUEL
-        start, end = self.from_field.value, self.to_field.value
+        day = self.date_field.value
         recent = [
             summary
             for summary in summaries
-            if within_range(summary.played_at, start, end)
+            if within_range(summary.played_at, day, day)
         ]
         shown = sort_summaries(
             filter_summaries(recent, mode, self._bot()),
@@ -185,10 +185,10 @@ class HistoryTab(ttk.Frame):
         self.bot_combo.set(ALL_BOTS)
         self.bot_combo.pack(side="left", padx=(16, 8))
         today = self.clock().date()
-        self.from_field = DateField(bar, "From", self.refresh, today=today)
-        self.from_field.pack(side="left", padx=(0, 8))
-        self.to_field = DateField(bar, "To", self.refresh, today=today)
-        self.to_field.pack(side="left")
+        self.date_field = DateField(
+            bar, "All dates", self.refresh, today=today
+        )
+        self.date_field.pack(side="left")
         self.bot_combo.bind(
             "<<ComboboxSelected>>", lambda _event: self.refresh()
         )

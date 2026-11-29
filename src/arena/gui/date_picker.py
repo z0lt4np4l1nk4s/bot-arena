@@ -184,7 +184,7 @@ class DateField(ttk.Frame):
 
         Args:
             master: The parent widget.
-            placeholder: The text while no date is chosen, e.g. "From".
+            placeholder: The text while no date is chosen, e.g. "All dates".
             on_change: Called after the date changed.
             today: Today's date (the default is the real one).
         """
@@ -206,10 +206,10 @@ class DateField(ttk.Frame):
     def set_value(self, value: date | None) -> None:
         """Choose a date (``None`` empties the field) and tell the owner."""
         self._value = value
-        text = self.placeholder
-        if value is not None:
-            text += " " + value.strftime(DATE_FORMAT)
-        self.button.set_text(text)
+        if value is None:
+            self.button.set_text(self.placeholder)
+        else:
+            self.button.set_text(value.strftime(DATE_FORMAT))
         self.on_change()
 
     def _on_button(self) -> None:
