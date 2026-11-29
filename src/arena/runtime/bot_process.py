@@ -53,6 +53,7 @@ class Pipe(Protocol):
 
     def poll(self, timeout: float | None = 0.0) -> bool:
         """Wait up to ``timeout`` seconds for something to receive."""
+        ...
 
     def close(self) -> None:
         """Close this end."""

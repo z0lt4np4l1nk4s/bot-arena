@@ -47,6 +47,7 @@ class StopSignal(Protocol):
 
     def is_set(self) -> bool:
         """Whether the match should end now."""
+        ...
 
 
 class MatchRunner:

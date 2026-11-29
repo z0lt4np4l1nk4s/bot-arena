@@ -318,7 +318,7 @@ class EditorTabTest(unittest.TestCase):
         self.tab.select_bot("alpha")
         self.tab.toast.show_error("boom", 1)
         self.assertEqual(
-            str(self.tab.toast.place_info()["in"]), str(self.tab.editor)
+            str(self.tab.toast.place_info().get("in")), str(self.tab.editor)
         )
 
     def test_rename_with_the_same_name_is_allowed(self) -> None:
