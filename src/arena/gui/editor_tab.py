@@ -169,7 +169,6 @@ class EditorTab(ttk.Frame):
             self.current_name = new_name
         self._bots_changed()
         self._update_title()
-        self._show_message(f"Renamed to {new_name}.")
 
     def delete_bot(self, name: str) -> None:
         """Delete the user bot ``name`` after asking."""
@@ -186,7 +185,6 @@ class EditorTab(ttk.Frame):
         if name == self.current_name and not self._current_is_builtin:
             self._show_nothing()
         self._bots_changed()
-        self._show_message(f"Deleted {name}.")
 
     def destroy(self) -> None:
         """Stop polling a check and let its thread end on its own."""
@@ -222,8 +220,6 @@ class EditorTab(ttk.Frame):
         self.editor.text_widget.bind("<Control-s>", self._on_control_s)
         # Over the code, so it never hides Save, Check or Tidy.
         self.toast = Toast(right, self.editor.go_to_line, over=self.editor)
-        self.message_label = ttk.Label(right, wraplength=700)
-        self.message_label.grid(row=2, column=0, sticky="w", pady=(6, 0))
         self.columnconfigure(1, weight=1)
         self.rowconfigure(0, weight=1)
 
@@ -265,7 +261,6 @@ class EditorTab(ttk.Frame):
         self._select_in_list()
         self._update_buttons()
         self._update_title()
-        self._show_message("")
 
     def _reload(self) -> None:
         """Show the saved text of the current bot again (changes dropped)."""
@@ -355,7 +350,6 @@ class EditorTab(ttk.Frame):
         self.editor.mark_saved()
         self._bots_changed()
         self._load(name, builtin=False)
-        self._show_message(f"Created {name}.")
 
     def _save(self) -> bool:
         """Save the shown bot, then check it; returns whether it saved.
@@ -374,7 +368,6 @@ class EditorTab(ttk.Frame):
             return False
         self.editor.mark_saved()
         self._update_title()
-        self._show_message(f"Saved {self.current_name}.")
         self._check()
         return True
 
@@ -423,7 +416,6 @@ class EditorTab(ttk.Frame):
             self.check, self.current_name or DRAFT_NAME, self.editor.text
         )
         self._update_buttons()
-        self._show_message("")
         self.toast.show_checking()
         self._check_timer = self.after(CHECK_POLL_MS, self._poll_check)
 
@@ -452,14 +444,14 @@ class EditorTab(ttk.Frame):
             and not self._current_is_builtin
         )
         if not same_bot:
-            # The user chose another bot while the check ran.
-            self.toast.hide()
+            # The user chose another bot while the check ran: name the
+            # checked bot and mark nothing in the code shown now.
             where = f" (line {result.line})" if result.line else ""
             text = f"Check of {self._checked_name}: {result.message}{where}"
             if result.ok:
-                self._show_message(text)
+                self.toast.show_success(text)
             else:
-                self._show_error(text)
+                self.toast.show_error(text, None)
             return
         if result.ok:
             self.toast.show_success(result.message)
@@ -468,9 +460,5 @@ class EditorTab(ttk.Frame):
         self.editor.show_error_line(result.line)
 
     def _show_error(self, message: str) -> None:
-        """Show a problem under the editor."""
-        self.message_label.configure(text=message, style="Error.TLabel")
-
-    def _show_message(self, message: str) -> None:
-        """Show a note under the editor."""
-        self.message_label.configure(text=message, style="Success.TLabel")
+        """Show a problem in the toast; it stays until it is closed."""
+        self.toast.show_error(message, None)

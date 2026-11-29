@@ -79,6 +79,12 @@ class CodeEditorTest(unittest.TestCase):
         self.editor.text = "x = 1\n"
         self.assertEqual(self.editor.style_label.cget("text"), "")
 
+    def test_status_line_takes_no_room_without_warnings(self) -> None:
+        self.editor.text = "x = 1\n"
+        self.assertEqual(self.editor.style_label.winfo_manager(), "")
+        self.editor.text = "x = 1  \n"
+        self.assertNotEqual(self.editor.style_label.winfo_manager(), "")
+
     def test_one_warning_is_singular(self) -> None:
         self.editor.text = "x = 1  \n"
         self.assertTrue(

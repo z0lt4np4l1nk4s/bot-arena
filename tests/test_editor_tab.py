@@ -56,7 +56,8 @@ class EditorTabTest(unittest.TestCase):
         self.helps += 1
 
     def message(self) -> str:
-        return str(self.tab.message_label.cget("text"))
+        """What the toast says (the editor has no message line)."""
+        return str(self.tab.toast.message_label.cget("text"))
 
     def listed(self) -> list[str]:
         return [entry.name for entry in self.tab.bot_list.shown]
@@ -77,6 +78,21 @@ class EditorTabTest(unittest.TestCase):
         self.assertEqual(
             self.listed(), ["Easy", "Hard", "Medium", "alpha", "beta"]
         )
+
+    def test_no_message_line_under_the_code(self) -> None:
+        # Notes like "Created x." are not needed; problems show in the
+        # toast, so the code reaches the bottom of the page.
+        self.assertFalse(hasattr(self.tab, "message_label"))
+
+    def test_creating_a_bot_shows_no_note(self) -> None:
+        with mock.patch(ASK_NEW, return_value=NewBot("fresh", "Empty")):
+            self.tab.new_button.invoke()
+        self.assertEqual(self.tab.toast.state, "hidden")
+
+    def test_errors_show_in_the_toast(self) -> None:
+        with mock.patch(ASK_NEW, return_value=NewBot("../x", "Empty")):
+            self.tab.new_button.invoke()
+        self.assertEqual(self.tab.toast.state, "error")
 
     def test_editor_starts_with_an_editable_draft(self) -> None:
         self.assertIsNone(self.tab.current_name)
@@ -274,10 +290,10 @@ class EditorTabTest(unittest.TestCase):
         self.assertTrue(self.wait_for_check(tab))
         # The user moved on to beta, so the result names the checked bot.
         self.assertEqual(
-            str(tab.message_label.cget("text")), "Check of alpha: ready"
+            str(tab.toast.message_label.cget("text")), "Check of alpha: ready"
         )
 
-    def test_late_check_result_shows_no_toast_on_another_bot(self) -> None:
+    def test_late_check_result_marks_nothing_on_another_bot(self) -> None:
         release = threading.Event()
 
         def slow_failing_check(name: str, text: str) -> CheckResult:
@@ -290,9 +306,11 @@ class EditorTabTest(unittest.TestCase):
         tab.select_bot("beta")
         release.set()
         self.assertTrue(self.wait_for_check(tab))
-        self.assertEqual(tab.toast.state, "hidden")
+        # The toast names the checked bot and has no line link; nothing
+        # is marked on the bot that is shown now.
+        self.assertEqual(tab.toast.line_label.cget("text"), "")
         self.assertEqual(tab.editor.text_widget.tag_ranges("error_line"), ())
-        message = str(tab.message_label.cget("text"))
+        message = str(tab.toast.message_label.cget("text"))
         self.assertIn("alpha", message)
         self.assertIn("NameError: x", message)
 
@@ -322,7 +340,7 @@ class EditorTabTest(unittest.TestCase):
         self.assertIn("keep = 1", self.tab.editor.text)
         self.assertTrue(self.tab.has_unsaved_changes)
 
-    def test_failing_check_of_another_bot_shows_no_toast(self) -> None:
+    def test_failing_check_of_another_bot_names_that_bot(self) -> None:
         release = threading.Event()
 
         def broken_check(name: str, text: str) -> CheckResult:
@@ -335,8 +353,8 @@ class EditorTabTest(unittest.TestCase):
         tab.select_bot("beta")
         release.set()
         self.assertTrue(self.wait_for_check(tab))
-        self.assertEqual(tab.toast.state, "hidden")
-        self.assertIn("alpha", str(tab.message_label.cget("text")))
+        self.assertEqual(tab.toast.line_label.cget("text"), "")
+        self.assertIn("alpha", str(tab.toast.message_label.cget("text")))
 
     def test_tidy_button_tidies(self) -> None:
         self.tab.select_bot("alpha")

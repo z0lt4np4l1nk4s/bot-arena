@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from arena import api
 from arena.bots.library import (
     TEMPLATE_NAMES,
     UserBotLibrary,
@@ -135,6 +136,12 @@ class UserBotLibraryTest(unittest.TestCase):
         duel = Duel()
         action = bot.decide(duel.state_for_bot(duel.setup_map(1), Side.RED))
         self.assertEqual(action, Action.wait("thinking"))
+
+    def test_empty_template_imports_everything_in_the_api(self) -> None:
+        text = template_source("Empty", "a")
+        for name in api.__all__:
+            with self.subTest(name=name):
+                self.assertIn(f"    {name},\n", text)
 
     def test_unknown_template_is_rejected(self) -> None:
         with self.assertRaises(ValueError):

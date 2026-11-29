@@ -361,8 +361,11 @@ class CodeEditor(ttk.Frame):
     def _show_style_status(self) -> None:
         """The line under the code that counts and shows the warnings."""
         if not self.warnings:
+            # Hidden, so the code reaches the bottom.
             self.style_label.configure(text="")
+            self.style_label.grid_remove()
             return
+        self.style_label.grid()
         count = len(self.warnings)
         noun = "warning" if count == 1 else "warnings"
         first = self.warnings[0]

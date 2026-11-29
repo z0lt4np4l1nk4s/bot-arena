@@ -32,7 +32,27 @@ returns one action. The Guide page lists all of it: the state, the
 actions and the helpers in arena.api.
 """
 
-from arena.api import Action, BotState
+# Everything a bot can use; delete what you do not need.
+from arena.api import (
+    Action,
+    BotState,
+    Direction,
+    Event,
+    EventKind,
+    GameMap,
+    ModeKind,
+    OpponentView,
+    PlayerState,
+    Position,
+    Rules,
+    Side,
+    Trap,
+    bullet_path,
+    distance,
+    distances_from,
+    next_step,
+    shortest_path,
+)
 
 
 class MyBot:
