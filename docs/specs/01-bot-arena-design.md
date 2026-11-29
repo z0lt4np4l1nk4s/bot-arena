@@ -132,7 +132,7 @@ All numbers (20×20, 15%, 8 crystals per bot, carrying capacity 3, range 5, cool
 
 ## 5. Screens (GUI)
 
-The main window has a **side menu** on the left (Play, Viewer, Editor, History, Series, also Ctrl+1 … Ctrl+5) and shows one page at a time. The whole window uses one dark theme, "Midnight", built on ttk's `clam` theme with every colour in one palette module (details: `02-ui-redesign.md`). The **Viewer** page opens when a match is started or opened from history.
+The main window has a **side menu** on the left (Play, Viewer, Editor, History, Series, Guide, also Ctrl+1 … Ctrl+6) and shows one page at a time. The whole window uses one dark theme, "Midnight", built on ttk's `clam` theme with every colour in one palette module; cards, switches, menu items, buttons and toasts have rounded corners drawn on a Canvas (details: `02-ui-redesign.md`, `03-editor-and-guide.md`). The **Viewer** page opens when a match is started or opened from history.
 
 ### 5.1 Play
 - A **Duel / Solo** switch.
@@ -145,26 +145,28 @@ The main window has a **side menu** on the left (Play, Viewer, Editor, History, 
 - **Middle:** a Canvas with the map, as large as the space allows. Walls, bases, crystals in their owner's colour (a count if there are several on a cell; two smaller ones side by side when both colours share a cell), the golden crystal (larger, gold), both bots (colour and number of carried crystals, a marker when stunned or trapped) and the bullet line in a turn where a shot was fired. Traps are shown **for both bots, marked with their owner**, because this is the analyst's view, not the bot's.
 - **Below the map:** a playback bar with icon buttons first, previous, play/pause, next, last (vector icons drawn in code, so no image files or symbol fonts are needed), a label "Turn 47 / 500", a slider to jump to a turn, a slider for playback speed, the sound button and the **Log** button.
 - **Animations and sound:** when the viewer moves one turn forward (playing, live or the next button), shots (a bullet flying), placed traps (a ring shrinking onto the cell), hits (a flash), triggered traps (a snap) and deliveries (the base pulsing) are animated and get a short sound. The sounds are synthesised in code; a button mutes them, and without a way to play sound the viewer is simply silent. Jumping or rewinding shows the new turn at once.
-- **Right:** the turn log, a panel that is open on wide windows and closed on narrow ones until the user opens or closes it with the Log button. For every turn, each bot's action, its message and thinking time (ms); a timeout or an error replaces the message and the row turns red. Rows are coloured by bot. Clicking a row jumps to that turn.
+- **Right:** the turn log, a panel that is open on wide windows and closed on narrow ones until the user opens or closes it with the Log button. For every turn, each bot's action, its message and thinking time (ms); a timeout or an error replaces the message and the row turns red. Rows are coloured by bot, and the action (the first column) has a small pill in the colour of its kind: move, shoot (orange), trap (purple), wait (grey). Clicking a row jumps to that turn.
 - While the match is still running, it can be watched live or the already played turns can be rewound.
 
 ### 5.3 Editor
-- **Left:** the list of bots. Built-in bots are listed first, marked "(built-in)" and are read-only.
-- **Right:** a `tk.Text` with **line numbers**, **suggestions** (after a dot or on Ctrl+Space, for `arena.api`, `state.*`, keywords and names in the file) and **syntax highlighting** (keywords, built-in functions, strings, comments, numbers), using `tokenize` and `keyword` from the standard library.
-- Buttons: **New bot** (from a template), **Copy** (makes a user copy of the selected bot, asks for a name), **Save**, **Rename**, **Delete** (user bots only) and **Check**.
-- **Check** compiles the code, loads it in a separate process and checks whether there is a class that satisfies the `Bot` protocol. The error is shown below the editor, and the line is **highlighted with a red background**.
+- **Left:** **+ New bot**, a **search** field and the list of bots as rounded rows. Built-in bots come first, tagged "built-in", read-only, with a **copy** icon; user bots have **rename** and **delete** icons. Clicking a row opens the bot.
+- **Right:** a `tk.Text` with **line numbers**, **suggestions** (after a dot or on Ctrl+Space, for `arena.api`, `state.*`, keywords and names in the file) and **syntax highlighting** (keywords, built-in functions, **types and classes**, strings, comments, numbers), using `tokenize` and `keyword` from the standard library. Lines have extra spacing, and a thin ruler marks column 79.
+- Header: the file name (● while there are unsaved changes), **Save** (only while there are unsaved changes; Ctrl+S too), **Check**, **Tidy** and a **?** that opens the Guide.
+- **PEP 8 help:** live style warnings (long line, tab in the indentation, trailing whitespace, two blank lines before a top-level definition, final newline) as yellow marks next to the line numbers and a status line under the code; **Tidy** fixes only whitespace (never inside strings) and is undone with one Ctrl+Z.
+- **Check** compiles the code, loads it in a separate process and checks whether there is a class that satisfies the `Bot` protocol. A **toast** over the code spins while checking, turns green and fades on success, and on failure turns red and stays, with the error and a "line N" link; the line gets a red mark and background.
+- **Dialogs** (new bot, name, delete, unsaved changes) are the window's own dark dialogs.
 - User bots are `.py` files in the `user_bots/` folder. The bot's name is the file name. The folder is scanned at startup, so a bot saved once also shows up next time.
 - **Names** start with a letter and have only letters, digits and `_` (at most 40 characters). A name may not be taken already or equal a built-in bot's name (ignoring case), so a bot file can never end up outside `user_bots/`. The folder is the user's data and is not part of the repository (`.gitignore`), like `arena.db`.
 - **Check uses the text in the editor**, saved or not, and never runs it in the window's process: it is compiled first (syntax errors are shown at once), then loaded in a separate process exactly as for a match. Checking runs in the background, so the window keeps working.
-- **Unsaved changes** are marked with `*` in the title. Choosing another bot, New, Copy and closing the window ask whether to save them (Yes / No / Cancel).
+- **Unsaved changes** are marked with ● in the title. Choosing another bot, New, Copy and closing the window ask whether to save them (Save / Don't save / Cancel); deleting the open bot says its changes are lost too.
 - **Copy** of a built-in bot removes the lines that register it as built-in and gives the class the new name, so the copy loads like any user bot.
-- **New bot** starts from a short template that already plays (it collects the nearest crystal and brings it home).
+- **New bot** asks for the name and a template in one dialog: **Empty** (a bot that waits) or a copy of **Easy**, **Medium** or **Hard**.
 
 ### 5.4 History
-- A **Duel / Solo** switch chooses the view; each view is a table (`ttk.Treeview`) sorted by clicking a header and filtered by bot.
+- A **Duel / Solo** switch chooses the view; each view is a table (`ttk.Treeview`) sorted by clicking a header and filtered by bot and by date (any time, today, last 7 or 30 days).
 - **Duel:** date, Blue, Red, result, turns, seed; each row in the winner's colour (grey for a draw).
 - **Solo:** date, bot, turns (or "did not finish, 5 / 8"), seed, and "★ record" on the run that holds its seed's record.
-- Double-clicking (or **Open**) shows the match in the *Viewer*; **Delete** deletes the selected match.
+- Each row ends with **▶** (open in the *Viewer*) and **✕** (delete, after asking); double-clicking a row opens it too.
 
 ### 5.5 Series
 - Selection of two bots (the same bot twice is allowed), the number of matches (an **even** number from 10 to 200) and a starting seed. Seeds follow in order: the starting seed, +1, +2...
@@ -177,6 +179,8 @@ The main window has a **side menu** on the left (Play, Viewer, Editor, History, 
 ---
 
 ## 6. How to write a bot
+
+The **Guide** page in the window explains all of this to the user: a first bot, the rules in short, the bot class, and a reference of `BotState` and the objects in it, the actions and the helpers, generated from `arena.api` itself so it never goes stale.
 
 ### 6.1 Form
 A bot is a class in a `.py` file. No inheritance is needed: it is enough for the class to satisfy the `Bot` **protocol**.
@@ -237,7 +241,7 @@ bot-arena/
       bots/                  # Bot protocol, loading, registry, built-in bots
       runtime/               # bot processes, time limit, series
       storage/               # SQLite repository
-      gui/                   # tkinter: theme (palette, styles), widgets (side menu, switch, card), pages, scoreboard, Canvas, editor
+      gui/                   # tkinter: theme, rounded shapes, widgets, dialogs, toast, pages, scoreboard, Canvas, editor (bot list, style checks), guide
       utilities/             # decorators, memoization, logging
   user_bots/               # .py files of user bots
   tests/                   # unittest
