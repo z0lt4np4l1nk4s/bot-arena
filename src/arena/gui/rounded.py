@@ -13,7 +13,7 @@ from typing import Final, Literal
 
 from arena.gui.theme import BODY_FONT, MIDNIGHT, button_height
 
-RADIUS: Final = 8
+RADIUS: Final = 12
 SHAPE: Final = "shape"
 
 ButtonKind = Literal["accent", "ghost", "plain"]
@@ -22,32 +22,26 @@ ButtonKind = Literal["accent", "ghost", "plain"]
 def rounded_rectangle_points(
     left: float, top: float, right: float, bottom: float, radius: float
 ) -> list[float]:
-    """Corner points of a rounded rectangle, for a smoothed polygon.
+    """Points of a rounded rectangle, for a smoothed polygon.
 
-    Each corner is given twice so the smoothing keeps the straight
-    edges straight. The radius is at most half the shorter side.
+    The ends of each straight edge are given twice, so the smoothing
+    keeps the edges straight; each corner is given once, so the curve
+    only bends towards it and the corner is cut off round. The radius is
+    at most half the shorter side.
 
-    >>> rounded_rectangle_points(0, 0, 10, 10, 2)[:4]
-    [2, 0, 2, 0]
+    >>> rounded_rectangle_points(0, 0, 10, 10, 2)[:10]
+    [2, 0, 2, 0, 8, 0, 8, 0, 10, 0]
     """
     radius = min(radius, (right - left) / 2, (bottom - top) / 2)
-    corners = [
-        (left + radius, top),
-        (right - radius, top),
-        (right, top),
-        (right, top + radius),
-        (right, bottom - radius),
-        (right, bottom),
-        (right - radius, bottom),
-        (left + radius, bottom),
-        (left, bottom),
-        (left, bottom - radius),
-        (left, top + radius),
-        (left, top),
+    edges = [
+        ((left + radius, top), (right - radius, top), (right, top)),
+        ((right, top + radius), (right, bottom - radius), (right, bottom)),
+        ((right - radius, bottom), (left + radius, bottom), (left, bottom)),
+        ((left, bottom - radius), (left, top + radius), (left, top)),
     ]
     points: list[float] = []
-    for x, y in corners:
-        points.extend((x, y, x, y))
+    for start, end, corner in edges:
+        points.extend((*start, *start, *end, *end, *corner))
     return points
 
 

@@ -44,6 +44,26 @@ class RoundedPanelTest(unittest.TestCase):
             panel.winfo_reqheight(), label.winfo_reqheight() + 20
         )
 
+    def test_panel_corners_are_cut_off(self) -> None:
+        # The corner pixel lies outside the rounded shape; the middle of
+        # the top edge lies inside it.
+        panel = RoundedPanel(self.root, fill=MIDNIGHT.surface, padding=20)
+        right = panel.bbox("shape")[2]
+        self.assertEqual(panel.find_overlapping(1, 1, 1, 1), ())
+        self.assertNotEqual(
+            panel.find_overlapping(right // 2, 1, right // 2, 1), ()
+        )
+
+    def test_points_do_not_reach_the_corners(self) -> None:
+        points = rounded_rectangle_points(0, 0, 100, 50, 8)
+        corners = {(0, 0), (100, 0), (100, 50), (0, 50)}
+        pairs = list(zip(points[0::2], points[1::2], strict=True))
+        for corner in corners:
+            with self.subTest(corner=corner):
+                # A corner may be a control point, but only once: a doubled
+                # point would pull the curve into the sharp corner.
+                self.assertLessEqual(pairs.count(corner), 1)
+
     def test_panel_set_fill_recolours_inner(self) -> None:
         panel = RoundedPanel(self.root, fill=MIDNIGHT.surface)
         panel.set_fill(MIDNIGHT.accent)
