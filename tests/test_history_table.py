@@ -97,6 +97,7 @@ class RowTest(unittest.TestCase):
                 "10",
                 "",
                 "▶",
+                "↻",
                 "✕",
             ),
         )
