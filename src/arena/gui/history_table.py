@@ -12,8 +12,8 @@ from arena.model.state import ModeKind
 from arena.storage.records import MatchSummary, SoloRecord
 
 # The last two columns of each table are actions on the row.
-ACTIONS: Final = ("open", "delete")
-ACTION_SYMBOLS: Final = ("▶", "✕")
+ACTIONS: Final = ("open", "again", "delete")
+ACTION_SYMBOLS: Final = ("▶", "↻", "✕")
 DUEL_COLUMNS: Final = (
     "date",
     "blue",

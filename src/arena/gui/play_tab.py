@@ -20,9 +20,10 @@ from arena.gui.formatting import (
 from arena.gui.rounded import RoundedButton
 from arena.gui.theme import MIDNIGHT
 from arena.gui.widgets import Card, SegmentedSwitch, accept_only_digits
+from arena.model.side import Side
 from arena.model.state import ModeKind
 from arena.rules import DEFAULT_RULES
-from arena.storage.records import SoloRecord
+from arena.storage.records import MatchSummary, SoloRecord
 
 LARGEST_SEED: Final = 2**63 - 1
 SEED_DIGITS: Final = len(str(LARGEST_SEED))
@@ -119,6 +120,30 @@ class PlayTab(ttk.Frame):
                 combo.set(default if default in self._sources else "")
         # A solo run since the last visit may have set a new record.
         self._on_seed_changed()
+
+    def play_again(self, summary: MatchSummary) -> None:
+        """Choose the mode, bots and seed of a saved match and start it."""
+        labels = {
+            source.name: label for label, source in self._sources.items()
+        }
+        missing = [
+            name for name in summary.bots.values() if name not in labels
+        ]
+        if missing:
+            self.show_error(
+                f"{missing[0]} no longer exists, so the match cannot be "
+                "played again."
+            )
+            return
+        solo = summary.mode is ModeKind.SOLO
+        self.mode_switch.select(SOLO if solo else DUEL)
+        if solo:
+            self.solo_combo.set(labels[summary.bots[Side.BLUE]])
+        else:
+            self.blue_combo.set(labels[summary.bots[Side.BLUE]])
+            self.red_combo.set(labels[summary.bots[Side.RED]])
+        self.seed_variable.set(str(summary.seed))
+        self._on_start()
 
     def set_running(self, running: bool) -> None:
         """Allow starting a match only when none is running."""

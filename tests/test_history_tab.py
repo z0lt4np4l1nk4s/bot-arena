@@ -8,7 +8,7 @@ from unittest import mock
 from arena.gui.history_tab import HistoryTab
 from arena.model.side import Side
 from arena.model.state import ModeKind
-from arena.storage.records import RecordedMatch, SoloRecord
+from arena.storage.records import MatchSummary, RecordedMatch, SoloRecord
 from arena.storage.repository import InMemoryMatchRepository
 from gui_support import hidden_root
 from recorded import record_match
@@ -162,6 +162,14 @@ class HistoryTabTest(unittest.TestCase):
         row = self.rows()[0]
         self.assertEqual(self.tab.table.set(row, "open"), "▶")
         self.assertEqual(self.tab.table.set(row, "delete"), "✕")
+
+    def test_play_again_cell_plays_that_row_again(self) -> None:
+        again: list[MatchSummary] = []
+        self.tab.on_play_again = again.append
+        row = self.rows()[1]
+        self.assertEqual(self.tab.table.set(row, "again"), "↻")
+        self.tab.act_on_cell(row, "again")
+        self.assertEqual([summary.seed for summary in again], [9])
 
     def test_open_cell_opens_that_row(self) -> None:
         self.tab.act_on_cell(self.rows()[1], "open")

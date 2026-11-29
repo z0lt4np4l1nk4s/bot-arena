@@ -38,7 +38,7 @@ from arena.runtime.observers import (
     MatchStarted,
     TurnPlayed,
 )
-from arena.storage.records import RecordedMatch
+from arena.storage.records import MatchSummary, RecordedMatch
 
 POLL_MS: Final = 50
 CLOSE_POLL_MS: Final = 100
@@ -153,6 +153,7 @@ class MainWindow:
             application.repository,
         )
         self.guide_page = GuidePage(self.content)
+        self.history_tab.on_play_again = self.play_again
         self._shown: tk.Widget = self.play_tab
         self._add_pages()
         window.protocol("WM_DELETE_WINDOW", self.close)
@@ -175,6 +176,11 @@ class MainWindow:
             return
         self.play_tab.set_running(True)
         self.play_tab.show_info(f"Playing seed {seed}...")
+
+    def play_again(self, summary: MatchSummary) -> None:
+        """Play a saved match again; the Play page shows any problem."""
+        self.show_tab(self.play_tab)
+        self.play_tab.play_again(summary)
 
     def open_match(self, match: RecordedMatch) -> None:
         """Show a saved match in the viewer.

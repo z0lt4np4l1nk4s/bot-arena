@@ -7,8 +7,9 @@ from pathlib import Path
 
 from arena.bots.source import BotSource
 from arena.gui.play_tab import PlayTab, parse_seed
+from arena.model.side import Side
 from arena.model.state import ModeKind
-from arena.storage.records import SoloRecord
+from arena.storage.records import MatchSummary, SoloRecord
 from gui_support import hidden_root
 
 BUILTINS = [BotSource.builtin(name) for name in ("Easy", "Hard", "Medium")]
@@ -26,6 +27,56 @@ class ParseSeedTest(unittest.TestCase):
         for text in ("", "abc", "4.5", "-1", "²", str(2**63)):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 parse_seed(text)
+
+
+def summary(mode: ModeKind, bots: dict[Side, str], seed: int) -> MatchSummary:
+    """A saved match of ``bots`` on ``seed``; the rest does not matter."""
+    return MatchSummary(
+        None,
+        datetime(2026, 11, 29, 12, 0),
+        mode,
+        seed,
+        bots,
+        None,
+        dict.fromkeys(bots, 0),
+        10,
+        None,
+    )
+
+
+class PlayAgainTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.starts: list[StartCall] = []
+        self.tab = PlayTab(
+            hidden_root(self),
+            lambda: list(BUILTINS),
+            lambda *call: self.starts.append(call),
+            lambda: None,
+            lambda _seed: None,
+        )
+
+    def test_duel_starts_with_the_same_bots_and_seed(self) -> None:
+        bots = {Side.BLUE: "Medium", Side.RED: "Easy"}
+        self.tab.play_again(summary(ModeKind.DUEL, bots, 77))
+        mode, blue, red, seed = self.starts[0]
+        self.assertEqual((mode, seed), (ModeKind.DUEL, 77))
+        self.assertEqual(blue.name, "Medium")
+        self.assertEqual(red.name if red else None, "Easy")
+        self.assertEqual(self.tab.seed_entry.get(), "77")
+
+    def test_solo_starts_a_solo_run(self) -> None:
+        self.tab.play_again(summary(ModeKind.SOLO, {Side.BLUE: "Hard"}, 5))
+        mode, blue, red, seed = self.starts[0]
+        self.assertEqual(
+            (mode, blue.name, red, seed), (ModeKind.SOLO, "Hard", None, 5)
+        )
+        self.assertEqual(self.tab.mode, ModeKind.SOLO)
+
+    def test_a_deleted_bot_cannot_play_again(self) -> None:
+        bots = {Side.BLUE: "gone", Side.RED: "Easy"}
+        self.tab.play_again(summary(ModeKind.DUEL, bots, 3))
+        self.assertEqual(self.starts, [])
+        self.assertIn("gone", self.tab.message_label.cget("text"))
 
 
 class PlayTabTest(unittest.TestCase):

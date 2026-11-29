@@ -75,6 +75,7 @@ class RowTest(unittest.TestCase):
                 "170",
                 "9",
                 "▶",
+                "↻",
                 "✕",
             ),
         )
@@ -82,7 +83,7 @@ class RowTest(unittest.TestCase):
     def test_solo_row_finished_and_not(self) -> None:
         self.assertEqual(
             solo_row(SOLO, True, 8, NOW),
-            ("10.11. 09:00", "my_bot", "104", "10", "★ record", "▶", "✕"),
+            ("10.11. 09:00", "my_bot", "104", "10", "★ record", "▶", "↻", "✕"),
         )
         unfinished = replace(
             SOLO, solo_turns_used=None, delivered={Side.BLUE: 5}, turns=300

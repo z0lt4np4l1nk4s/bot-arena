@@ -48,6 +48,7 @@ HEADINGS: Final = {
     "seed": ("Seed", 90),
     "record": ("", 90),
     "open": ("", 44),
+    "again": ("", 44),
     "delete": ("", 44),
 }
 # The columns that take the extra width.
@@ -79,6 +80,9 @@ class HistoryTab(ttk.Frame):
         self.repository = repository
         self.on_open = on_open
         self.on_delete = on_delete
+        # Set by the window: plays a saved match again from the Play page.
+        self.on_play_again: Callable[[MatchSummary], None] = lambda _: None
+        self._summaries: dict[str, MatchSummary] = {}
         self.clock = clock
         self._sort_column = "date"
         self._descending = True
@@ -133,11 +137,15 @@ class HistoryTab(ttk.Frame):
         self.refresh()
 
     def _actions(self) -> Actions:
-        """What ▶ and ✕ do with a row."""
+        """What ▶, ↻ and ✕ do with a row."""
         return {
             "open": (
                 "Open in the viewer",
                 lambda item: self.act_on_cell(item, "open"),
+            ),
+            "again": (
+                "Play again",
+                lambda item: self.act_on_cell(item, "again"),
             ),
             "delete": (
                 "Delete this match",
@@ -146,12 +154,16 @@ class HistoryTab(ttk.Frame):
         }
 
     def act_on_cell(self, item: str, column: str) -> None:
-        """Open or delete the row ``item`` from its action columns."""
+        """Open, play again or delete the row ``item``."""
         if column not in ACTIONS:
             return
         self.table.selection_set(item)
         if column == "open":
             self.open_selected()
+        elif column == "again":
+            summary = self._summaries.get(item)
+            if summary is not None:
+                self.on_play_again(summary)
         else:
             self.delete_selected()
 
@@ -301,9 +313,11 @@ class HistoryTab(ttk.Frame):
         """Empty ``table`` and forget its rows' matches."""
         table.delete(*table.get_children())
         self._ids = {}
+        self._summaries = {}
 
     def _remember(self, item: str, summary: MatchSummary) -> None:
         """Remember which match a row shows."""
+        self._summaries[item] = summary
         if summary.match_id is not None:
             self._ids[item] = summary.match_id
 
