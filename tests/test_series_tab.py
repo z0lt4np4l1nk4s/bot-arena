@@ -242,7 +242,7 @@ class SeriesTabTest(unittest.TestCase):
         self.set_matches("10")
         self.tab.start_button.invoke()
         self.assertTrue(self.run_to_the_end())
-        self.assertEqual(self.card_names(), ["Hard", "Hard (second)"])
+        self.assertEqual(self.card_names(), ["Hard", "Hard"])
 
     def test_finished_series_is_saved_and_listed(self) -> None:
         self.set_matches("10")

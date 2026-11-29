@@ -56,6 +56,7 @@ HISTORY_COLUMNS: Final = (
 )
 RERUN_SYMBOL: Final = "↻"
 DELETE_SYMBOL: Final = "✕"
+# Series saved before both copies kept the same name.
 SECOND_COPY: Final = " (second)"
 
 
@@ -353,10 +354,9 @@ class SeriesTab(ttk.Frame):
         if broken is not None:
             self._show_message(broken, "Error.TLabel")
             return
-        second_name = second.name
-        if second_name == first.name:
-            second_name = f"{second.name} (second)"
-        self._names = (first.name, second_name)
+        # The statistics go by first and second, not by name, so the
+        # same bot on both sides keeps its name twice.
+        self._names = (first.name, second.name)
         self._start_seed = seed
         self._started_at = datetime.now()
         self._results = []
