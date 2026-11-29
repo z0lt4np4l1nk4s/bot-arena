@@ -343,8 +343,17 @@ class MatchViewer(ttk.Frame):
             )
 
     def _append(self, record: TurnRecord) -> None:
-        """Remember a turn and add its rows to the log."""
+        """Remember a turn; its log rows wait until it has been shown."""
         self._records.append(record)
+
+    def _reveal_log(self, furthest: int) -> None:
+        """Add the log rows of the turns shown so far, and no further."""
+        logged = len(self._rows_of_turn)
+        for record in self._records[logged:furthest]:
+            self._log_turn(record)
+
+    def _log_turn(self, record: TurnRecord) -> None:
+        """Add a turn row and, below it, a row per bot."""
         parent = self.log.insert(
             "", "end", text=f"Turn {record.turn}", open=True, tags=["turn"]
         )
@@ -408,6 +417,7 @@ class MatchViewer(ttk.Frame):
         playback = self.playback
         if state is None or playback is None:
             return
+        self._reveal_log(playback.furthest)
         if playback.current != self._shown_turn:
             self._show_turn(state, playback.current, animate)
         self.turn_label.configure(text=playback.label)
@@ -417,7 +427,9 @@ class MatchViewer(ttk.Frame):
         self._set_controls_enabled(True)
         self._moving_slider = True
         try:
-            self.turn_slider.configure(to=max(1, playback.available))
+            # Only as far as already shown: the slider's length would
+            # otherwise tell how long a live match runs.
+            self.turn_slider.configure(to=max(1, playback.furthest))
             self.turn_slider.set(playback.current)
         finally:
             self._moving_slider = False

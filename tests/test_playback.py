@@ -116,6 +116,23 @@ class RecordedTest(unittest.TestCase):
         playback.finish()
         self.assertEqual(playback.label, "Turn 47 / 47")
 
+    def test_label_hides_the_end_until_it_is_shown(self) -> None:
+        # The match may be over long before the viewer gets there; its
+        # length would give the ending away.
+        playback = Playback(max_turns=200, available=47)
+        playback.jump(10)
+        playback.finish()
+        self.assertEqual(playback.label, "Turn 10 / 200")
+        playback.last()
+        self.assertEqual(playback.label, "Turn 47 / 47")
+
+    def test_furthest_is_the_latest_turn_shown(self) -> None:
+        playback = Playback(max_turns=200, available=20)
+        playback.jump(12)
+        playback.jump(4)
+        self.assertEqual(playback.furthest, 12)
+        self.assertEqual(Playback(200, 9, finished=True).furthest, 9)
+
     def test_finish_stops_waiting_for_turns(self) -> None:
         playback = live(3)
         playback.last()

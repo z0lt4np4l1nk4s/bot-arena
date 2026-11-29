@@ -107,6 +107,28 @@ class MatchViewerTest(unittest.TestCase):
         self.viewer.last_button.invoke()
         self.assertEqual(self.label(), "Turn 3 / 30")
 
+    def test_live_log_shows_only_turns_already_shown(self) -> None:
+        self.viewer.start_live(RECORDED.summary, RECORDED.initial_state)
+        self.viewer.first_button.invoke()
+        for record in RECORDED.turns[:5]:
+            self.viewer.add_turn(record)
+        self.root.update()
+        self.assertEqual(self.viewer.log.get_children(), ())
+        self.viewer.next_button.invoke()
+        self.viewer.next_button.invoke()
+        self.assertEqual(len(self.viewer.log.get_children()), 2)
+
+    def test_finished_live_match_keeps_its_length_hidden(self) -> None:
+        short = replace(RECORDED, turns=RECORDED.turns[:12])
+        self.viewer.start_live(short.summary, short.initial_state)
+        self.viewer.first_button.invoke()
+        self.viewer.finish_live(short)
+        self.assertEqual(self.label(), f"Turn 0 / {TURNS}")
+        self.assertEqual(self.viewer.log.get_children(), ())
+        self.viewer.last_button.invoke()
+        self.assertEqual(self.label(), "Turn 12 / 12")
+        self.assertEqual(len(self.viewer.log.get_children()), 12)
+
     def test_finishing_live_match_shows_played_turns(self) -> None:
         self.viewer.start_live(RECORDED.summary, RECORDED.initial_state)
         for record in RECORDED.turns:
@@ -114,7 +136,6 @@ class MatchViewerTest(unittest.TestCase):
         self.viewer.finish_live(RECORDED, match_id=7)
         self.assertFalse(self.viewer.is_live)
         self.assertEqual(self.viewer.match_id, 7)
-        self.assertEqual(self.label(), f"Turn 0 / {TURNS}")
         self.viewer.last_button.invoke()
         self.assertEqual(self.label(), f"Turn {TURNS} / {TURNS}")
 
@@ -148,6 +169,7 @@ class MatchViewerTest(unittest.TestCase):
         self.viewer.start_live(LONG.summary, LONG.initial_state)
         for record in LONG.turns[:60]:
             self.viewer.add_turn(record)
+        self.viewer.last_button.invoke()
         self.viewer.log.selection_set(self.viewer.action_rows()[0])
         self.root.update()
         self.viewer.log.yview_moveto(0.5)
@@ -162,6 +184,7 @@ class MatchViewerTest(unittest.TestCase):
         self.viewer.start_live(LONG.summary, LONG.initial_state)
         for record in LONG.turns[:FIRST_SHOT_TURN]:
             self.viewer.add_turn(record)
+        self.viewer.last_button.invoke()
         rows = self.viewer.action_rows()
         self.viewer.log.selection_set(rows[2 * (FIRST_SHOT_TURN - 2)])
         self.root.update()

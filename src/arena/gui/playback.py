@@ -40,16 +40,31 @@ class Playback:
         self.available = available
         self.finished = finished
         self.playing = playing
-        self.current = 0
+        self._current = 0
+        # A finished match is known in full; a live one only as far as
+        # the viewer has shown it.
+        self.furthest = available if finished else 0
+
+    @property
+    def current(self) -> int:
+        """The shown turn."""
+        return self._current
+
+    @current.setter
+    def current(self, turn: int) -> None:
+        self._current = turn
+        self.furthest = max(self.furthest, turn)
 
     @property
     def label(self) -> str:
         """The turn counter, for example ``"Turn 47 / 200"``.
 
-        While the match runs the total is the turn limit; afterwards it is
-        the number of turns actually played.
+        The total is the turn limit until the viewer has shown the last
+        turn of a finished match: bots often finish long before anyone
+        watches them, and the real length would give the ending away.
         """
-        total = self.available if self.finished else self.max_turns
+        known = self.finished and self.furthest >= self.available
+        total = self.available if known else self.max_turns
         return f"Turn {self.current} / {total}"
 
     def first(self) -> None:
