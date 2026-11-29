@@ -7,6 +7,7 @@ click on a day picks it; Clear empties the field.
 
 import calendar
 import tkinter as tk
+import weakref
 from collections.abc import Callable
 from datetime import date
 from tkinter import ttk
@@ -47,15 +48,15 @@ class CalendarPopup(tk.Toplevel):
     def __init__(
         self,
         master: tk.Misc,
-        shown: date,
+        selected: date | None,
         today: date,
         on_pick: Callable[[date | None], None],
     ) -> None:
-        """Open the calendar on the month of ``shown``.
+        """Open the calendar on the selected day's month, or today's.
 
         Args:
             master: The field that opened the calendar.
-            shown: A day of the month to show first (it is marked).
+            selected: The chosen day (filled), or ``None``.
             today: Today, marked with the accent colour.
             on_pick: Called with the picked day, or ``None`` for Clear.
         """
@@ -69,7 +70,8 @@ class CalendarPopup(tk.Toplevel):
         self.overrideredirect(True)
         self.on_pick = on_pick
         self.today = today
-        self.selected = shown
+        self.selected = selected
+        shown = selected or today
         self.year, self.month = shown.year, shown.month
         self.day_labels: dict[int, tk.Label] = {}
         self._build()
@@ -190,7 +192,7 @@ class DateField(ttk.Frame):
         master: tk.Misc,
         placeholder: str,
         on_change: Callable[[], None],
-        today: date | None = None,
+        clock: Callable[[], date] = date.today,
     ) -> None:
         """Create an empty field.
 
@@ -198,19 +200,33 @@ class DateField(ttk.Frame):
             master: The parent widget.
             placeholder: The text while no date is chosen, e.g. "All dates".
             on_change: Called after the date changed.
-            today: Today's date (the default is the real one).
+            clock: Gives today's date when the calendar opens (the
+                default is the real one; tests pass a fixed day).
         """
         super().__init__(master)
         self.placeholder = placeholder
         self.on_change = on_change
-        self.today = today or date.today()
+        self.clock = clock
         self._value: date | None = None
+        self._popup: CalendarPopup | None = None
         # One width whether it shows the placeholder or a date.
         self.button = RoundedButton(
             self, placeholder, self._on_button, "ghost"
         )
         self.button.fit([date(2000, 12, 28).strftime(DATE_FORMAT)])
         self.button.pack()
+        # A click anywhere else in the main window closes the calendar.
+        # The binding outlives the field, so it holds it only weakly.
+        field = weakref.ref(self)
+
+        def on_click_elsewhere(_event: object) -> None:
+            alive = field()
+            if alive is not None:
+                alive.close_calendar()
+
+        self.winfo_toplevel().bind(
+            "<ButtonPress>", on_click_elsewhere, add="+"
+        )
 
     @property
     def value(self) -> date | None:
@@ -230,11 +246,17 @@ class DateField(ttk.Frame):
         """The field was clicked."""
         self.open_calendar()
 
+    def close_calendar(self) -> None:
+        """Close the calendar if it is open."""
+        if self._popup is not None and self._popup.winfo_exists():
+            self._popup.destroy()
+        self._popup = None
+
     def open_calendar(self) -> CalendarPopup:
-        """Show the calendar under the field."""
-        popup = CalendarPopup(
-            self, self._value or self.today, self.today, self.set_value
-        )
+        """Show the calendar under the field (only one at a time)."""
+        self.close_calendar()
+        popup = CalendarPopup(self, self._value, self.clock(), self.set_value)
+        self._popup = popup
         popup.update_idletasks()
         left = tooltip_left(
             self.winfo_rootx(),

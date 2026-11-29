@@ -34,6 +34,7 @@ from arena.gui.icons import IconButton, IconName
 from arena.gui.rounded import RoundedButton
 from arena.gui.theme import HEADING_FONT, MIDNIGHT
 from arena.gui.toast import Toast
+from arena.gui.widgets import PAGE_HIDDEN
 from arena.runtime.bot_check import CheckResult
 
 CheckFunction: TypeAlias = Callable[[str, str], CheckResult]
@@ -218,7 +219,7 @@ class EditorTab(ttk.Frame):
         self.editor = CodeEditor(right, self._update_title)
         # Sent by the window when another page is shown.
         self.bind(
-            "<<PageHidden>>",
+            PAGE_HIDDEN,
             lambda _event: self.editor.completion_popup.close(),
         )
         self.editor.grid(row=1, column=0, sticky="nsew")

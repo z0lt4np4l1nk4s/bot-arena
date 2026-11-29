@@ -27,6 +27,10 @@ MENU_ICON_SIZE: Final = 22
 
 StripeSide = Literal["top", "left", "right"]
 
+# Sent to a page when another page takes its place, so it can close
+# its floating windows (suggestions, calendar).
+PAGE_HIDDEN: Final = "<<PageHidden>>"
+
 
 def is_digits(text: str, longest: int) -> bool:
     """Whether ``text`` may stand in a number field: digits only.
@@ -103,6 +107,8 @@ class AutoScrollbar(ttk.Scrollbar):
         options = dict(self._pack_options)
         if siblings:
             options["before"] = siblings[0]
+        # The options were read back from pack_info as plain values; the
+        # stubs want each keyword typed separately, which a dict cannot be.
         self.pack(**options)  # type: ignore[arg-type]
 
 

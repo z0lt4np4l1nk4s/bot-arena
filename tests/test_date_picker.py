@@ -1,5 +1,6 @@
 """Tests for the date fields and their calendar."""
 
+import tkinter as tk
 import unittest
 from datetime import date
 
@@ -27,7 +28,7 @@ class DateFieldTest(unittest.TestCase):
             hidden_root(self),
             "All dates",
             self.count_change,
-            today=date(2026, 11, 29),
+            clock=lambda: date(2026, 11, 29),
         )
 
     def count_change(self) -> None:
@@ -72,6 +73,41 @@ class DateFieldTest(unittest.TestCase):
         popup = self.field.open_calendar()
         self.assertNotEqual(popup.cget("background"), MIDNIGHT.surface)
         self.assertGreaterEqual(int(popup.cget("highlightthickness")), 1)
+
+    def test_only_one_calendar_is_open(self) -> None:
+        first = self.field.open_calendar()
+        second = self.field.open_calendar()
+        self.assertFalse(first.winfo_exists())
+        self.assertTrue(second.winfo_exists())
+
+    def test_close_calendar_closes_it(self) -> None:
+        popup = self.field.open_calendar()
+        self.field.close_calendar()
+        self.assertFalse(popup.winfo_exists())
+        self.field.close_calendar()  # nothing open: nothing happens
+
+    def test_a_click_elsewhere_in_the_window_closes_it(self) -> None:
+        # Mouse events only reach a shown window, not the hidden root.
+        window = tk.Toplevel(self.field)
+        field = DateField(window, "All dates", lambda: None)
+        field.pack()
+        outside = tk.Frame(window, width=20, height=20)
+        outside.pack()
+        window.update()
+        popup = field.open_calendar()
+        outside.event_generate("<ButtonPress-1>", when="now")
+        self.assertFalse(popup.winfo_exists())
+
+    def test_no_day_looks_chosen_while_the_field_is_empty(self) -> None:
+        popup = self.field.open_calendar()
+        today = popup.day_labels[29]
+        self.assertNotEqual(today.cget("background"), MIDNIGHT.accent)
+        self.assertEqual(today.cget("foreground"), MIDNIGHT.accent_text)
+        popup.pick(3)
+        popup = self.field.open_calendar()
+        self.assertEqual(
+            popup.day_labels[3].cget("background"), MIDNIGHT.accent
+        )
 
     def test_clear_empties_the_field(self) -> None:
         self.field.set_value(date(2026, 11, 1))

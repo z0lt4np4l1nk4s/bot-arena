@@ -28,7 +28,7 @@ from arena.gui.match_viewer import MatchViewer
 from arena.gui.play_tab import PlayTab
 from arena.gui.series_tab import SeriesTab
 from arena.gui.sounds import SoundEffects
-from arena.gui.widgets import SideMenu
+from arena.gui.widgets import PAGE_HIDDEN, SideMenu
 from arena.model.state import ModeKind
 from arena.runtime.bot_check import CheckResult, check_bot_text
 from arena.runtime.observers import (
@@ -44,8 +44,6 @@ POLL_MS: Final = 50
 CLOSE_POLL_MS: Final = 100
 CLOSE_WAIT_SECONDS: Final = 10.0
 TITLE: Final = "Bot Arena"
-# Sent to a page when another page takes its place.
-PAGE_HIDDEN: Final = "<<PageHidden>>"
 MINIMUM_SIZE: Final = (1100, 700)
 # The share of the screen the window takes when it opens.
 STARTING_SHARE: Final = 0.85

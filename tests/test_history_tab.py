@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from unittest import mock
 
 from arena.gui.history_tab import HistoryTab
+from arena.gui.widgets import PAGE_HIDDEN
 from arena.model.side import Side
 from arena.model.state import ModeKind
 from arena.storage.records import MatchSummary, RecordedMatch, SoloRecord
@@ -202,6 +203,11 @@ class HistoryTabTest(unittest.TestCase):
             self.tab.act_on_cell(self.rows()[1], "delete")
         self.assertEqual(len(self.repository.list_matches()), 4)
         self.assertEqual(self.deleted, [])
+
+    def test_leaving_the_page_closes_the_calendar(self) -> None:
+        popup = self.tab.date_field.open_calendar()
+        self.tab.event_generate(PAGE_HIDDEN)
+        self.assertFalse(popup.winfo_exists())
 
     def test_filters_sit_next_to_the_switch(self) -> None:
         for widget in (

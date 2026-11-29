@@ -29,7 +29,7 @@ from arena.gui.history_table import (
 )
 from arena.gui.table_actions import Actions, RowActions
 from arena.gui.theme import MIDNIGHT
-from arena.gui.widgets import AutoScrollbar, SegmentedSwitch
+from arena.gui.widgets import PAGE_HIDDEN, AutoScrollbar, SegmentedSwitch
 from arena.model.state import ModeKind
 from arena.rules import DEFAULT_RULES
 from arena.storage.records import MatchSummary, RecordedMatch
@@ -196,10 +196,10 @@ class HistoryTab(ttk.Frame):
         self.bot_combo = ttk.Combobox(bar, state="readonly", width=22)
         self.bot_combo.set(ALL_BOTS)
         self.bot_combo.pack(side="left", padx=(16, 8))
-        today = self.clock().date()
         self.date_field = DateField(
-            bar, "All dates", self.refresh, today=today
+            bar, "All dates", self.refresh, lambda: self.clock().date()
         )
+        self.bind(PAGE_HIDDEN, lambda _event: self.date_field.close_calendar())
         self.date_field.pack(side="left")
         self.bot_combo.bind(
             "<<ComboboxSelected>>", lambda _event: self.refresh()
@@ -254,7 +254,7 @@ class HistoryTab(ttk.Frame):
 
     @property
     def row_actions(self) -> RowActions:
-        """The ▶ and ✕ of the shown view's table."""
+        """The ▶, ↻ and ✕ of the shown view's table."""
         if self.mode_switch.selected == SOLO:
             return self._solo_actions
         return self._duel_actions
