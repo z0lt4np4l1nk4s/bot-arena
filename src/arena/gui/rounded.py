@@ -182,7 +182,6 @@ class RoundedButton(tk.Canvas):
         command: Callable[[], None],
         kind: ButtonKind = "plain",
         background: str | None = None,
-        fits: Sequence[str] = (),
     ) -> None:
         """Create the button.
 
@@ -194,8 +193,6 @@ class RoundedButton(tk.Canvas):
                 button, ``plain`` for the rest.
             background: The colour around the corners; the page colour if
                 not given.
-            fits: Other texts the button will show; it is made wide
-                enough for all of them, so it keeps one width.
         """
         super().__init__(
             master,
@@ -209,7 +206,7 @@ class RoundedButton(tk.Canvas):
         self._colours = BUTTON_COLOURS[kind]
         self._padding = BUTTON_PADDING[kind]
         self._text = text
-        self._fits = tuple(fits)
+        self._fits: tuple[str, ...] = ()
         self._disabled = False
         self._hovered = False
         self._pressed = False
@@ -231,6 +228,11 @@ class RoundedButton(tk.Canvas):
         if self._pressed:
             return colours.pressed
         return colours.hover if self._hovered else colours.fill
+
+    def fit(self, texts: Sequence[str]) -> None:
+        """Stay wide enough for ``texts`` too, so the width never changes."""
+        self._fits = tuple(texts)
+        self._resize()
 
     def set_text(self, text: str) -> None:
         """Show another text (the button resizes to fit it)."""

@@ -207,12 +207,9 @@ class DateField(ttk.Frame):
         self._value: date | None = None
         # One width whether it shows the placeholder or a date.
         self.button = RoundedButton(
-            self,
-            placeholder,
-            self._on_button,
-            "ghost",
-            fits=[date(2000, 12, 28).strftime(DATE_FORMAT)],
+            self, placeholder, self._on_button, "ghost"
         )
+        self.button.fit([date(2000, 12, 28).strftime(DATE_FORMAT)])
         self.button.pack()
 
     @property
