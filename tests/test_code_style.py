@@ -97,6 +97,13 @@ class TidyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             tidy('text = """never closed\n')
 
+    def test_tidy_keeps_mixed_indentation_valid(self) -> None:
+        # Spaces before a tab: a tab reaches the next multiple of 8, so
+        # turning it into 4 spaces would break the code.
+        source = "if x:\n      \tif y:\n         pass\n"
+        compile(source, "bot", "exec")
+        compile(tidy(source), "bot", "exec")
+
     def test_tidy_twice_changes_nothing(self) -> None:
         once = tidy("if x:  \n\ty = 1\n")
         self.assertEqual(tidy(once), once)

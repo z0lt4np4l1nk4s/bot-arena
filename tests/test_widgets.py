@@ -88,6 +88,14 @@ class CardTest(unittest.TestCase):
         fills = {item_option(card, item, "fill") for item in card.find_all()}
         self.assertIn(MIDNIGHT.red, fills)
 
+    def test_stripe_shows_on_one_edge_only(self) -> None:
+        card = Card(self.root, "Red bot", stripe=MIDNIGHT.red)
+        _, top_edge, right, bottom = card.bbox("shape")
+        middle = (top_edge + bottom) // 2
+        items = card.find_overlapping(right - 3, middle, right - 3, middle)
+        top = [item for item in items if "shape" in card.gettags(item)][-1]
+        self.assertEqual(item_option(card, top, "fill"), MIDNIGHT.surface)
+
     def test_card_without_stripe(self) -> None:
         self.assertIsNone(Card(self.root, "Bot").stripe_colour)
 

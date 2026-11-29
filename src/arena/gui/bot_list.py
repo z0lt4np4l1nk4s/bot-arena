@@ -62,20 +62,21 @@ class BotRow(RoundedPanel):
         super().__init__(master, fill=MIDNIGHT.surface, padding=6)
         self.entry = entry
         self.configure(cursor="hand2")
-        self.name_label = tk.Label(
-            self.inner, text=entry.name, font=BODY_FONT, anchor="w"
-        )
-        self.name_label.pack(side="left", padx=(4, 6))
-        self.tag_label = tk.Label(
-            self.inner, text="built-in", font=SMALL_FONT, anchor="w"
-        )
-        if entry.builtin:
-            self.tag_label.pack(side="left")
+        # The icons are packed first: a long name is cut, not the icons.
         self.buttons: dict[str, IconButton] = {}
         for key, (icon, hint, command) in actions.items():
             button = IconButton(self.inner, icon, command, hint)
             button.pack(side="right")
             self.buttons[key] = button
+        self.tag_label = tk.Label(
+            self.inner, text="built-in", font=SMALL_FONT, anchor="w"
+        )
+        if entry.builtin:
+            self.tag_label.pack(side="right", padx=(0, 4))
+        self.name_label = tk.Label(
+            self.inner, text=entry.name, font=BODY_FONT, anchor="w"
+        )
+        self.name_label.pack(side="left", padx=(4, 6))
         self.set_selected(False)
 
     def set_selected(self, selected: bool) -> None:

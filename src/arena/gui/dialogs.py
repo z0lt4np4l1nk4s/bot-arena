@@ -15,10 +15,18 @@ from typing import Final
 from arena.bots.library import TEMPLATE_NAMES
 from arena.errors import ArenaError
 from arena.gui.rounded import ButtonKind, RoundedButton
-from arena.gui.theme import BODY_FONT, HEADING_FONT, MIDNIGHT, SMALL_FONT
+from arena.gui.theme import (
+    BODY_FONT,
+    HEADING_FONT,
+    MIDNIGHT,
+    SMALL_FONT,
+    use_dark_title_bar,
+)
 from arena.gui.widgets import SegmentedSwitch
 
 Validate = Callable[[str], str]
+GRAB_TRIES: Final = 50
+GRAB_RETRY_MS: Final = 20
 TEMPLATE_DESCRIPTIONS: Final = {
     "Empty": "Waits every turn: the shortest bot that plays.",
     "Easy": "Walks to the nearest crystal and brings it home.",
@@ -55,6 +63,7 @@ class Dialog(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW", self.cancel)
         self.bind("<Escape>", lambda _event: self.cancel())
         self.bind("<Return>", lambda _event: self.accept())
+        use_dark_title_bar(self)
         self.after_idle(self._take_focus)
 
     def accept(self) -> None:
@@ -122,10 +131,21 @@ class Dialog(tk.Toplevel):
                 + (owner.winfo_height() - self.winfo_reqheight()) // 2
             )
             self.geometry(f"+{max(0, left)}+{max(0, top)}")
+        self._grab(GRAB_TRIES)
+
+    def _grab(self, tries_left: int) -> None:
+        """Keep all input in the dialog (modal) once it is shown.
+
+        Some systems refuse a grab until the window is on screen, so it
+        is tried again a few times.
+        """
+        if not self.winfo_exists():
+            return
         try:
             self.grab_set()
         except tk.TclError:
-            # The window is not shown yet (or no longer); it still works.
+            if tries_left > 0:
+                self.after(GRAB_RETRY_MS, self._grab, tries_left - 1)
             return
         self.focus_set()
 

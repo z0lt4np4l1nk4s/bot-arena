@@ -331,6 +331,8 @@ class CodeEditor(ttk.Frame):
         widget.edit_separator()
         widget.configure(autoseparators=True)
         widget.mark_set("insert", cursor)
+        # The lines may have moved; an old error mark would point wrongly.
+        self.show_error_line(None)
         self.refresh_now()
         return None
 

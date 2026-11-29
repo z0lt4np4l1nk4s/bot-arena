@@ -151,7 +151,14 @@ class EditorTab(ttk.Frame):
         """Give the user bot ``name`` a new name."""
         if name == self.current_name and not self.confirm_discard():
             return
-        typed = ask_name(self, "Rename bot", name, self.library.check_name)
+
+        def allowed(typed: str) -> str:
+            # The bot's own name is not "taken".
+            if typed.strip() == name:
+                return name
+            return self.library.check_name(typed)
+
+        typed = ask_name(self, "Rename bot", name, allowed)
         if typed is None or typed.strip() == name:
             return
         try:
@@ -215,7 +222,8 @@ class EditorTab(ttk.Frame):
         self.editor = CodeEditor(right, self._update_title)
         self.editor.grid(row=1, column=0, sticky="nsew")
         self.editor.text_widget.bind("<Control-s>", self._on_control_s)
-        self.toast = Toast(right, self.editor.go_to_line)
+        # Over the code, so it never hides Save, Check or Tidy.
+        self.toast = Toast(right, self.editor.go_to_line, over=self.editor)
         self.message_label = ttk.Label(right, wraplength=700)
         self.message_label.grid(row=2, column=0, sticky="w", pady=(6, 0))
         self.columnconfigure(1, weight=1)
@@ -410,7 +418,8 @@ class EditorTab(ttk.Frame):
         self._update_buttons()
         error = future.exception()
         if error is not None:
-            self.toast.show_error(f"The check failed: {error}", None)
+            message = f"The check failed: {error}"
+            self._show_result(CheckResult(False, message))
             return
         self._show_result(future.result())
 

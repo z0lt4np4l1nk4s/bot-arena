@@ -52,6 +52,14 @@ class BotListTest(unittest.TestCase):
             set(self.list.rows[ENTRIES[2]].buttons), {"rename", "delete"}
         )
 
+    def test_icons_are_packed_before_the_name(self) -> None:
+        # Packed first, the icons keep their room when a long name does
+        # not fit; the name is what gets cut.
+        row = self.list.rows[ENTRIES[2]]
+        slaves = row.inner.pack_slaves()
+        self.assertEqual(slaves[-1], row.name_label)
+        self.assertNotIn(row.name_label, slaves[: len(row.buttons)])
+
     def test_click_opens(self) -> None:
         click(self.list.rows[ENTRIES[3]])
         self.assertEqual(self.calls, [("open", "Sniper")])

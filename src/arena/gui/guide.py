@@ -26,7 +26,7 @@ from arena.model.state import (
     PlayerState,
     Trap,
 )
-from arena.rules import DEFAULT_RULES
+from arena.rules import DEFAULT_RULES, Bounded, Rules
 
 BlockKind = Literal["heading", "text", "code", "item"]
 
@@ -211,7 +211,34 @@ def _what_decide_receives() -> list[GuideBlock]:
         blocks.append(GuideBlock("text", summary))
         blocks.extend(_field_items(cls))
         blocks.extend(_method_items(cls))
+    blocks.extend(_rule_items())
     return blocks
+
+
+def _rule_items() -> list[GuideBlock]:
+    """Every number in ``state.rules``, with its default value."""
+    rules = [
+        (name, rule)
+        for name, rule in vars(Rules).items()
+        if isinstance(rule, Bounded)
+    ]
+    return [
+        GuideBlock("heading", "Rules"),
+        GuideBlock(
+            "text",
+            "state.rules holds every number of the game; read them instead "
+            "of writing the numbers into the bot.",
+        ),
+        *(
+            GuideBlock(
+                "item",
+                f"rules.{name}: int",
+                f"{rule.default} by default "
+                f"({rule.minimum} to {rule.maximum})",
+            )
+            for name, rule in rules
+        ),
+    ]
 
 
 def _field_items(cls: type) -> list[GuideBlock]:

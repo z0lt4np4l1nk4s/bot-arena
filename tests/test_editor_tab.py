@@ -266,6 +266,48 @@ class EditorTabTest(unittest.TestCase):
         self.assertIn("alpha", message)
         self.assertIn("NameError: x", message)
 
+    def test_toast_sits_over_the_code_not_the_buttons(self) -> None:
+        self.tab.select_bot("alpha")
+        self.tab.toast.show_error("boom", 1)
+        self.assertEqual(
+            str(self.tab.toast.place_info()["in"]), str(self.tab.editor)
+        )
+
+    def test_rename_with_the_same_name_is_allowed(self) -> None:
+        with mock.patch(ASK_NAME, return_value=None) as ask:
+            self.tab.rename_bot("alpha")
+        validate = ask.call_args.args[3]
+        self.assertEqual(validate(" alpha "), "alpha")
+
+    def test_renaming_the_open_bot_with_changes_asks_first(self) -> None:
+        self.tab.select_bot("alpha")
+        self.type_text("keep = 1\n")
+        with (
+            mock.patch(ASK_SAVE, return_value=None),
+            mock.patch(ASK_NAME) as ask_name,
+        ):
+            self.tab.rename_bot("alpha")
+        ask_name.assert_not_called()
+        self.assertEqual(self.tab.current_name, "alpha")
+        self.assertIn("keep = 1", self.tab.editor.text)
+        self.assertTrue(self.tab.has_unsaved_changes)
+
+    def test_failing_check_of_another_bot_shows_no_toast(self) -> None:
+        release = threading.Event()
+
+        def broken_check(name: str, text: str) -> CheckResult:
+            release.wait(5)
+            raise RuntimeError("no process")
+
+        tab = self.make_tab(broken_check)
+        tab.select_bot("alpha")
+        tab.check_button.invoke()
+        tab.select_bot("beta")
+        release.set()
+        self.assertTrue(self.wait_for_check(tab))
+        self.assertEqual(tab.toast.state, "hidden")
+        self.assertIn("alpha", str(tab.message_label.cget("text")))
+
     def test_tidy_button_tidies(self) -> None:
         self.tab.select_bot("alpha")
         self.type_text("b = 2   ")

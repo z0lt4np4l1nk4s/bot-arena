@@ -102,6 +102,12 @@ class CodeEditorTest(unittest.TestCase):
         self.editor.text_widget.edit_undo()
         self.assertEqual(self.editor.text, original)
 
+    def test_tidy_clears_the_error_mark(self) -> None:
+        self.editor.text = "x = 1  \n"
+        self.editor.show_error_line(1)
+        self.editor.tidy()
+        self.assertNotIn("error", self.editor.line_numbers.tag_names("1.0"))
+
     def test_tidy_reports_unreadable_code(self) -> None:
         self.editor.text = 'x = """open\n'
         self.assertIn("syntax", str(self.editor.tidy()))

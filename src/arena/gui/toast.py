@@ -26,7 +26,10 @@ class Toast(RoundedPanel):
     """Shows how the last check of a bot went."""
 
     def __init__(
-        self, master: tk.Misc, on_line: Callable[[int], None]
+        self,
+        master: tk.Misc,
+        on_line: Callable[[int], None],
+        over: tk.Misc | None = None,
     ) -> None:
         """Create a hidden toast.
 
@@ -34,7 +37,10 @@ class Toast(RoundedPanel):
             master: The widget the toast is placed over.
             on_line: Called with the line number when the user clicks the
                 "line N" link of an error.
+            over: The widget the toast sits on (its top-right corner);
+                ``master`` if not given.
         """
+        self._over = over
         super().__init__(master, fill=MIDNIGHT.surface, padding=12)
         self.on_line = on_line
         self.state: ToastState = "hidden"
@@ -133,7 +139,9 @@ class Toast(RoundedPanel):
         if state != "checking":
             # A small dot in the state's colour instead of the spinner.
             self.spinner.create_oval(4, 4, 14, 14, fill=colour, outline="")
-        self.place(relx=1.0, x=-16, y=12, anchor="ne")
+        self.place(
+            in_=self._over or self.master, relx=1.0, x=-16, y=12, anchor="ne"
+        )
         # A canvas's own lift() moves drawn items; raise the widget.
         self.tk.call("raise", str(self))
 

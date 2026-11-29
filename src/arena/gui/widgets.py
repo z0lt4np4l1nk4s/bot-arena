@@ -188,10 +188,11 @@ class Card(RoundedPanel):
             "left": (STRIPE_WIDTH, 0, width, height),
             "right": (0, 0, width - STRIPE_WIDTH, height),
         }[self._stripe_side]
-        # The card's own shape goes over a full shape in the stripe colour,
-        # moved off one edge, so a rounded stripe shows there.
-        self._shape(inset, self.fill)
+        # The card's own shape, moved off one edge, lies over a full shape
+        # in the stripe colour (shapes keep their drawing order), so a
+        # rounded stripe shows on that edge only.
         self._shape((0, 0, width, height), self.stripe_colour)
+        self._shape(inset, self.fill)
 
 
 class SideMenu(tk.Frame):

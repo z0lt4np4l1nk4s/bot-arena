@@ -12,7 +12,7 @@ from unittest import mock
 from applications import add_broken_bot, make_application, wait_for
 from arena.bots.library import template_source
 from arena.bots.source import BotSource
-from arena.gui.dialogs import NewBot
+from arena.gui.dialogs import ConfirmDialog, NewBot
 from arena.gui.main_window import MainWindow, starting_geometry
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
 from arena.model.state import ModeKind
@@ -207,6 +207,19 @@ class MainWindowTest(unittest.TestCase):
         for page in pages:
             with self.subTest(page=str(page)):
                 self.assertEqual(ttk_buttons(page), [])
+
+    def test_closing_while_a_dialog_is_open_waits(self) -> None:
+        window = self.open_window()
+        dialog = ConfirmDialog(
+            window.window, "Question", "Sure?", [("Yes", 1)]
+        )
+        self.addCleanup(dialog.destroy)
+        with mock.patch.object(
+            window.window, "grab_current", return_value=dialog
+        ):
+            window.close()
+        self.assertFalse(window.closed)
+        self.assertTrue(window.window.winfo_exists())
 
     def test_menu_click_shows_page(self) -> None:
         window = self.open_window()

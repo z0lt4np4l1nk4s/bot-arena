@@ -2,7 +2,9 @@
 
 import tkinter as tk
 import unittest
+from unittest import mock
 
+from applications import wait_for
 from arena.errors import BotFileError
 from arena.gui.dialogs import (
     ConfirmDialog,
@@ -107,6 +109,27 @@ class ConfirmDialogTest(unittest.TestCase):
     def test_buttons_follow_the_choices(self) -> None:
         texts = [button.text for button in self.dialog.buttons]
         self.assertEqual(texts, ["Save", "Don't save", "Cancel"])
+
+
+class ModalTest(unittest.TestCase):
+    def test_grab_is_tried_again_until_the_window_is_shown(self) -> None:
+        root = hidden_root(self)
+        with mock.patch.object(
+            NameDialog,
+            "grab_set",
+            side_effect=[tk.TclError("not viewable"), None],
+        ) as grab:
+            dialog = NameDialog(root, "Rename", "x", checked)
+            self.assertTrue(
+                wait_for(lambda: grab.call_count == 2, 3, root.update)
+            )
+        dialog.destroy()
+
+    def test_title_bar_is_dark(self) -> None:
+        with mock.patch("arena.gui.dialogs.use_dark_title_bar") as dark:
+            dialog = NameDialog(hidden_root(self), "Rename", "x", checked)
+        dark.assert_called_once_with(dialog)
+        dialog.destroy()
 
 
 class TransientTest(unittest.TestCase):

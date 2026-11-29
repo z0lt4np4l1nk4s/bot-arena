@@ -92,10 +92,21 @@ def tidy(source: str) -> str:
 
 
 def _spaces_for_tabs(line: str) -> str:
-    """The line with every tab of its indentation as four spaces."""
+    r"""The line with the tabs at the start of its indentation as spaces.
+
+    A tab after spaces is left alone: Python moves it to the next
+    multiple of 8, so four spaces would change the code. The style
+    warning still points at it.
+
+    >>> _spaces_for_tabs("\t\tx"), _spaces_for_tabs("  \tx")
+    ('        x', '  \tx')
+    """
     rest = line.lstrip(" \t")
     indentation = line[: len(line) - len(rest)]
-    return indentation.replace("\t", INDENT) + rest
+    tabs = len(indentation) - len(indentation.lstrip("\t"))
+    if "\t" in indentation[tabs:]:
+        return line
+    return INDENT * tabs + indentation[tabs:] + rest
 
 
 def _needs_blank_lines(lines: list[str], number: int) -> bool:

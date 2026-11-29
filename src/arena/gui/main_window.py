@@ -248,7 +248,15 @@ class MainWindow:
         Unsaved changes in the Editor are offered for saving first; on
         Cancel the window stays open.
         """
-        if self._closing or not self.editor_tab.confirm_discard():
+        if self._closing:
+            return
+        # Typeshed leaves Misc.grab_current unannotated.
+        dialog = self.window.grab_current()  # type: ignore[no-untyped-call]
+        if dialog is not None:
+            # A dialog is open: answer it first.
+            self.window.bell()
+            return
+        if not self.editor_tab.confirm_discard():
             return
         self._closing = True
         self.session.stop()

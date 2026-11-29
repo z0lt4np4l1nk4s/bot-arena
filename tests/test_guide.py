@@ -59,6 +59,14 @@ class GuideContentTest(unittest.TestCase):
         self.assertIn("crystals: Mapping[Position, int]", items)
         self.assertIn("opponent: OpponentView | None", items)
 
+    def test_guide_lists_every_rule(self) -> None:
+        items = [
+            block.text for block in guide_blocks() if block.kind == "item"
+        ]
+        for name in ("bullet_range", "carry_capacity", "turn_time_limit_ms"):
+            with self.subTest(rule=name):
+                self.assertIn(f"rules.{name}: int", items)
+
     def test_guide_uses_rules_numbers(self) -> None:
         self.assertIn(str(DEFAULT_RULES.turn_time_limit_ms), all_text())
 
