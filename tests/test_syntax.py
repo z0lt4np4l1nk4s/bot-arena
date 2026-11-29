@@ -18,6 +18,38 @@ def _text_of(source: str, span: Span) -> str:
     return source[start:end]
 
 
+def tags_of(source: str) -> dict[str, str]:
+    """Each coloured piece of one-line ``source`` and its tag."""
+    pieces = {}
+    for span in highlight_spans(source):
+        first, last = span.start[1], span.end[1]
+        pieces[source[first:last]] = span.tag
+    return pieces
+
+
+class TypeTagTest(unittest.TestCase):
+    def test_class_names_are_types(self) -> None:
+        self.assertEqual(tags_of("x: BotState")["BotState"], "type")
+
+    def test_builtin_types_are_types(self) -> None:
+        tags = tags_of("y: tuple[int, str] = list()")
+        for name in ("tuple", "int", "str", "list"):
+            with self.subTest(name=name):
+                self.assertEqual(tags[name], "type")
+
+    def test_other_builtins_stay_builtins(self) -> None:
+        self.assertEqual(tags_of("print(len(x))")["len"], "builtin")
+
+    def test_all_caps_is_not_a_type(self) -> None:
+        self.assertNotIn("LIMIT", tags_of("LIMIT = 3"))
+
+    def test_attribute_after_dot_is_not_a_type(self) -> None:
+        self.assertNotIn("Thing", tags_of("x = state.Thing"))
+
+    def test_class_definition_name_stays_definition(self) -> None:
+        self.assertEqual(tags_of("class MyBot:")["MyBot"], "definition")
+
+
 class HighlightSpansTest(unittest.TestCase):
     def test_keywords_and_builtins(self) -> None:
         self.assertEqual(

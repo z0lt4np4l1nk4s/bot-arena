@@ -19,12 +19,29 @@ TAGS: Final = (
     "comment",
     "number",
     "definition",
+    "type",
 )
 _KEYWORDS: Final = frozenset(keyword.kwlist)
 _BUILTINS: Final = frozenset(
     name for name in dir(builtins) if not name.startswith("_")
 )
 _DEFINERS: Final = frozenset({"def", "class"})
+BUILTIN_TYPES: Final = frozenset(
+    {
+        "int",
+        "float",
+        "str",
+        "bool",
+        "list",
+        "dict",
+        "tuple",
+        "set",
+        "frozenset",
+        "bytes",
+        "object",
+        "type",
+    }
+)
 _TOKEN_TAGS: Final = {
     tokenize.STRING: "string",
     tokenize.COMMENT: "comment",
@@ -80,6 +97,15 @@ def highlight_spans(source: str) -> list[Span]:
     return spans
 
 
+def is_type_name(name: str) -> bool:
+    """Whether a name looks like a class: ``BotState``, not ``LIMIT``.
+
+    >>> is_type_name("BotState"), is_type_name("LIMIT"), is_type_name("x")
+    (True, False, False)
+    """
+    return name[:1].isupper() and any(letter.islower() for letter in name)
+
+
 def _tag_of(token: tokenize.TokenInfo, previous_name: str) -> str | None:
     """The colour tag of one token, if it gets one."""
     if token.type == tokenize.NAME:
@@ -87,6 +113,8 @@ def _tag_of(token: tokenize.TokenInfo, previous_name: str) -> str | None:
             return "keyword"
         if previous_name in _DEFINERS:
             return "definition"
+        if token.string in BUILTIN_TYPES or is_type_name(token.string):
+            return "type"
         if token.string in _BUILTINS:
             return "builtin"
         return None

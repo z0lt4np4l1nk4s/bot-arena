@@ -23,16 +23,101 @@ class CodeEditorTest(unittest.TestCase):
         shown = self.editor.line_numbers.get("1.0", "end-1c")
         return shown.split("\n")
 
+    def test_selection_is_above_token_colours(self) -> None:
+        names = list(self.editor.text_widget.tag_names())
+        for tag in ("keyword", "type", "string", "error_line"):
+            with self.subTest(tag=tag):
+                self.assertLess(names.index(tag), names.index("sel"))
+
+    def test_lines_have_extra_spacing(self) -> None:
+        for widget in (self.editor.text_widget, self.editor.line_numbers):
+            with self.subTest(widget=str(widget)):
+                self.assertEqual(int(widget.cget("spacing1")), 3)
+                self.assertEqual(int(widget.cget("spacing3")), 3)
+
+    def test_line_marks_show_in_gutter(self) -> None:
+        self.editor.text = SOURCE
+        self.editor.set_line_marks({2: "error", 4: "warning"})
+        numbers = self.numbers()
+        self.assertTrue(numbers[1].startswith("●"))
+        self.assertTrue(numbers[3].startswith("●"))
+        self.assertEqual(numbers[0].strip(), "1")
+        self.editor.set_line_marks({})
+        self.assertEqual(self.numbers()[1].strip(), "2")
+
+    def test_ruler_sits_at_column_79(self) -> None:
+        self.editor.update_idletasks()
+        zero = self.editor.text_font.measure("0")
+        padding = int(self.editor.text_widget.cget("padx"))
+        self.assertEqual(
+            int(self.editor.ruler.place_info()["x"]), padding + 79 * zero
+        )
+
+    def test_go_to_line_moves_the_cursor(self) -> None:
+        self.editor.text = SOURCE
+        self.editor.go_to_line(4)
+        self.assertEqual(self.editor.text_widget.index("insert"), "4.0")
+
+    def test_status_line_counts_warnings(self) -> None:
+        self.editor.text = "x = 1  \ny = 2  \n"
+        self.assertEqual(len(self.editor.warnings), 2)
+        self.assertEqual(
+            self.editor.style_label.cget("text"),
+            "2 style warnings · line 1: whitespace at the end of the line",
+        )
+        self.editor.text = "x = 1\n"
+        self.assertEqual(self.editor.style_label.cget("text"), "")
+
+    def test_one_warning_is_singular(self) -> None:
+        self.editor.text = "x = 1  \n"
+        self.assertTrue(
+            str(self.editor.style_label.cget("text")).startswith(
+                "1 style warning ·"
+            )
+        )
+
+    def test_next_warning_moves_and_wraps(self) -> None:
+        self.editor.text = "x = 1  \ny = 2\nz = 3  \n"
+        self.editor.next_warning()
+        self.assertEqual(self.editor.text_widget.index("insert"), "3.0")
+        self.editor.next_warning()
+        self.assertEqual(self.editor.text_widget.index("insert"), "1.0")
+
+    def test_warning_marks_in_gutter(self) -> None:
+        self.editor.text = "x = 1\ny = 2  \n"
+        self.assertTrue(self.numbers()[1].startswith("●"))
+        self.assertEqual(self.numbers()[0].strip(), "1")
+
+    def test_error_line_mark_wins_over_warning(self) -> None:
+        self.editor.text = "x = 1  \n"
+        self.editor.show_error_line(1)
+        tags = self.editor.line_numbers.tag_names("1.0")
+        self.assertIn("error", tags)
+
+    def test_tidy_is_undone_in_one_step(self) -> None:
+        original = "if x:  \n\ty = 1\n"
+        self.editor.text = original
+        self.assertIsNone(self.editor.tidy())
+        self.assertEqual(self.editor.text, "if x:\n    y = 1\n")
+        self.editor.text_widget.edit_undo()
+        self.assertEqual(self.editor.text, original)
+
+    def test_tidy_reports_unreadable_code(self) -> None:
+        self.editor.text = 'x = """open\n'
+        self.assertIn("syntax", str(self.editor.tidy()))
+        self.assertEqual(self.editor.text, 'x = """open\n')
+
     def test_text_round_trip(self) -> None:
         self.editor.text = SOURCE
         self.assertEqual(self.editor.text, SOURCE)
 
     def test_line_numbers_follow_the_text(self) -> None:
-        self.editor.text = SOURCE
-        self.assertEqual(self.numbers(), ["1", "2", "3", "4", "5"])
-        self.editor.text_widget.insert("end", "\ny = 3")
+        # With the final newline, so no style mark sits in the gutter.
+        self.editor.text = SOURCE + "\n"
+        self.assertEqual(self.numbers(), ["1", "2", "3", "4", "5", "6"])
+        self.editor.text_widget.insert("end", "y = 3\n")
         self.editor.refresh_now()
-        self.assertEqual(self.numbers()[-1], "6")
+        self.assertEqual(self.numbers()[-1], "7")
 
     def test_line_numbers_cannot_be_edited(self) -> None:
         self.editor.text = SOURCE

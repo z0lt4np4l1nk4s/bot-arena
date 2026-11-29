@@ -6,11 +6,13 @@ colouring, never run.
 """
 
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from tkinter import font as tkfont
 from tkinter import ttk
 from typing import Final
 
+from arena.gui.code_style import StyleWarning, style_warnings
+from arena.gui.code_style import tidy as tidy_source
 from arena.gui.completion import completions
 from arena.gui.completion_popup import CompletionPopup
 from arena.gui.syntax import TAGS, highlight_spans
@@ -21,10 +23,16 @@ from arena.gui.theme import (
     LINE_NUMBERS_BACKGROUND,
     LINE_NUMBERS_COLOUR,
     MIDNIGHT,
+    SMALL_FONT,
 )
 
 REFRESH_DELAY_MS: Final = 150
 INDENT: Final = "    "
+LINE_LIMIT: Final = 79
+LINE_SPACING: Final = 3
+GUTTER_WIDTH: Final = 6
+MARK: Final = "●"
+MARK_COLOURS: Final = {"error": MIDNIGHT.error, "warning": MIDNIGHT.golden}
 _WORD_CHARACTERS: Final = (
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
 )
@@ -63,6 +71,11 @@ class CodeEditor(ttk.Frame):
         self._read_only = False
         self._timer: str | None = None
         self._focus_timer: str | None = None
+        self._marks: dict[int, str] = {}
+        self._extra_marks: dict[int, str] = {}
+        self._error_line: int | None = None
+        self.warnings: list[StyleWarning] = []
+        self._shown_numbers: list[tuple[int, str | None]] = []
         self._fonts = _editor_fonts()
         self._build()
 
@@ -99,21 +112,25 @@ class CodeEditor(ttk.Frame):
         self._apply_read_only()
 
     def show_error_line(self, line: int | None) -> None:
-        """Mark one line with a red background, or clear the mark."""
+        """Mark one line with a red background and gutter mark, or clear."""
+        self._error_line = line
         self.text_widget.tag_remove("error_line", "1.0", "end")
         if line is not None:
             self.text_widget.tag_add(
                 "error_line", f"{line}.0", f"{line + 1}.0"
             )
             self.text_widget.see(f"{line}.0")
+        self._update_marks()
 
     def refresh_now(self) -> None:
         """Update colours and line numbers at once and report the change."""
         if self._timer is not None:
             self.after_cancel(self._timer)
             self._timer = None
-        self._update_line_numbers()
         self._highlight()
+        self.warnings = style_warnings(self.text)
+        self._show_style_status()
+        self._update_marks()
         self.on_change()
 
     def insert_indent(self) -> None:
@@ -164,8 +181,10 @@ class CodeEditor(ttk.Frame):
         normal = self._fonts["normal"]
         self.line_numbers = tk.Text(
             self,
-            width=4,
+            width=GUTTER_WIDTH,
             padx=6,
+            spacing1=LINE_SPACING,
+            spacing3=LINE_SPACING,
             takefocus=0,
             borderwidth=0,
             highlightthickness=0,
@@ -176,6 +195,8 @@ class CodeEditor(ttk.Frame):
             cursor="arrow",
         )
         self.line_numbers.tag_configure("right", justify="right")
+        for kind, colour in MARK_COLOURS.items():
+            self.line_numbers.tag_configure(kind, foreground=colour)
         self.text_widget = tk.Text(
             self,
             undo=True,
@@ -185,6 +206,8 @@ class CodeEditor(ttk.Frame):
             borderwidth=0,
             highlightthickness=0,
             padx=6,
+            spacing1=LINE_SPACING,
+            spacing3=LINE_SPACING,
             background=MIDNIGHT.background,
             foreground=MIDNIGHT.text,
             insertbackground=MIDNIGHT.text,
@@ -201,12 +224,30 @@ class CodeEditor(ttk.Frame):
             yscrollcommand=lambda first, last: self._on_text_scrolled(
                 scrollbar, first, last
             ),
-            xscrollcommand=horizontal.set,
+            xscrollcommand=lambda first, last: self._on_text_scrolled_across(
+                horizontal, first, last
+            ),
         )
+        # A thin line at the PEP 8 line limit; a Text cannot draw behind
+        # its text, so it is placed over it.
+        self.ruler = tk.Frame(
+            self.text_widget, width=1, background=MIDNIGHT.border
+        )
+        self.ruler.place(x=self._ruler_x(0.0), y=0, relheight=1.0)
         self.line_numbers.grid(row=0, column=0, sticky="ns")
         self.text_widget.grid(row=0, column=1, sticky="nsew")
         scrollbar.grid(row=0, column=2, sticky="ns")
         horizontal.grid(row=1, column=1, sticky="ew")
+        self.style_label = tk.Label(
+            self,
+            anchor="w",
+            font=SMALL_FONT,
+            background=MIDNIGHT.background,
+            foreground=MIDNIGHT.golden,
+            cursor="hand2",
+        )
+        self.style_label.grid(row=2, column=0, columnspan=3, sticky="ew")
+        self.style_label.bind("<Button-1>", lambda _event: self.next_warning())
         self.rowconfigure(0, weight=1)
         self.columnconfigure(1, weight=1)
         for tag in TAGS:
@@ -219,6 +260,8 @@ class CodeEditor(ttk.Frame):
             "error_line", background=ERROR_LINE_BACKGROUND
         )
         self.text_widget.tag_lower("error_line")
+        # A selection stays readable over coloured code.
+        self.text_widget.tag_raise("sel")
         self.completion_popup = CompletionPopup(self.text_widget)
         self.text_widget.bind("<Tab>", self._on_tab)
         self.text_widget.bind("<Return>", self._on_return)
@@ -243,6 +286,98 @@ class CodeEditor(ttk.Frame):
         self.text_widget.configure(
             state="disabled" if self._read_only else "normal"
         )
+
+    @property
+    def text_font(self) -> tkfont.Font:
+        """The editor's fixed-width font."""
+        return self._fonts["normal"]
+
+    def set_line_marks(self, marks: Mapping[int, str]) -> None:
+        """Mark lines in the gutter: ``"error"`` red, ``"warning"`` yellow.
+
+        These come on top of the style warnings and the error line.
+        """
+        self._extra_marks = dict(marks)
+        self._update_marks()
+
+    def next_warning(self) -> None:
+        """Go to the next style warning after the cursor, wrapping round."""
+        if not self.warnings:
+            return
+        current = int(self.text_widget.index("insert").split(".")[0])
+        later = [w.line for w in self.warnings if w.line > current]
+        self.go_to_line(later[0] if later else self.warnings[0].line)
+
+    def tidy(self) -> str | None:
+        """Tidy the whitespace; one Ctrl+Z undoes it.
+
+        Returns:
+            Why nothing was done, or ``None`` when it worked.
+        """
+        if self._read_only:
+            return "A built-in bot cannot be changed."
+        try:
+            tidied = tidy_source(self.text)
+        except ValueError:
+            return "Tidy needs code without syntax errors."
+        if tidied == self.text:
+            return None
+        widget = self.text_widget
+        cursor = widget.index("insert")
+        widget.configure(autoseparators=False)
+        widget.edit_separator()
+        widget.delete("1.0", "end")
+        widget.insert("1.0", tidied)
+        widget.edit_separator()
+        widget.configure(autoseparators=True)
+        widget.mark_set("insert", cursor)
+        self.refresh_now()
+        return None
+
+    def _update_marks(self) -> None:
+        """Gutter marks: warnings, the owner's marks, then the error line."""
+        marks = {warning.line: "warning" for warning in self.warnings}
+        marks.update(self._extra_marks)
+        if self._error_line is not None:
+            marks[self._error_line] = "error"
+        self._marks = marks
+        self._update_line_numbers()
+
+    def _show_style_status(self) -> None:
+        """The line under the code that counts and shows the warnings."""
+        if not self.warnings:
+            self.style_label.configure(text="")
+            return
+        count = len(self.warnings)
+        noun = "warning" if count == 1 else "warnings"
+        first = self.warnings[0]
+        self.style_label.configure(
+            text=f"{count} style {noun} · line {first.line}: {first.message}"
+        )
+
+    def go_to_line(self, line: int) -> None:
+        """Put the cursor at the start of ``line`` and show it."""
+        self.text_widget.mark_set("insert", f"{line}.0")
+        self.text_widget.see(f"{line}.0")
+        self.text_widget.focus_set()
+
+    def _ruler_x(self, first: float) -> int:
+        """Where the ruler goes when the text is scrolled to ``first``."""
+        padding = int(self.text_widget.cget("padx"))
+        limit = padding + LINE_LIMIT * self.text_font.measure("0")
+        if first <= 0:
+            return limit
+        _, last = self.text_widget.xview()
+        visible = self.text_widget.winfo_width() - 2 * padding
+        total = visible / max(last - first, 1e-9)
+        return limit - round(first * total)
+
+    def _on_text_scrolled_across(
+        self, scrollbar: ttk.Scrollbar, first: float, last: float
+    ) -> None:
+        """Move the horizontal scrollbar and the ruler with the text."""
+        scrollbar.set(first, last)
+        self.ruler.place_configure(x=self._ruler_x(float(first)))
 
     def _scroll_both(self, *arguments: str) -> None:
         """Scroll the text from the scrollbar; the numbers follow."""
@@ -356,14 +491,21 @@ class CodeEditor(ttk.Frame):
         self._timer = self.after(REFRESH_DELAY_MS, self.refresh_now)
 
     def _update_line_numbers(self) -> None:
-        """Show one number per line of text."""
+        """Show one number per line of text, with the line marks."""
         count = int(self.text_widget.index("end-1c").split(".")[0])
-        numbers = "\n".join(str(number) for number in range(1, count + 1))
-        if self.line_numbers.get("1.0", "end-1c") == numbers:
+        shown = [
+            (number, self._marks.get(number)) for number in range(1, count + 1)
+        ]
+        if shown == self._shown_numbers:
             return
+        self._shown_numbers = shown
         self.line_numbers.configure(state="normal")
         self.line_numbers.delete("1.0", "end")
-        self.line_numbers.insert("1.0", numbers, "right")
+        for index, (number, mark) in enumerate(shown):
+            ending = "" if index == len(shown) - 1 else "\n"
+            text = f"{MARK} {number}" if mark else str(number)
+            tags = ("right", mark) if mark else ("right",)
+            self.line_numbers.insert("end", text + ending, tags)
         self.line_numbers.configure(state="disabled")
         self.line_numbers.yview_moveto(self.text_widget.yview()[0])
 

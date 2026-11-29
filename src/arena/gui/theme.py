@@ -107,6 +107,7 @@ EDITOR_COLOURS: Final[Mapping[str, str]] = MappingProxyType(
         "comment": "#64748b",
         "number": "#fb923c",
         "definition": "#60a5fa",
+        "type": MIDNIGHT.accent_text,
     }
 )
 EDITOR_SELECTION: Final = MIDNIGHT.border
