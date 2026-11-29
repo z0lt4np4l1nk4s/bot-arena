@@ -1,0 +1,122 @@
+"""Tests for the dark dialogs: names, new bots and questions."""
+
+import tkinter as tk
+import unittest
+
+from arena.errors import BotFileError
+from arena.gui.dialogs import (
+    ConfirmDialog,
+    NameDialog,
+    NewBot,
+    NewBotDialog,
+)
+from arena.gui.theme import MIDNIGHT
+from gui_support import hidden_root, run_binding
+
+
+def checked(name: str) -> str:
+    """Accept names that start with a letter; strip spaces."""
+    stripped = name.strip()
+    if not stripped[:1].isalpha():
+        raise BotFileError("a bot name starts with a letter")
+    return stripped
+
+
+class NameDialogTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dialog = NameDialog(hidden_root(self), "Rename", "old", checked)
+
+    def test_starts_with_the_initial_name(self) -> None:
+        self.assertEqual(self.dialog.name_entry.get(), "old")
+
+    def test_name_dialog_returns_cleaned_name(self) -> None:
+        self.dialog.name_entry.delete(0, "end")
+        self.dialog.name_entry.insert(0, "  fresh ")
+        self.dialog.accept()
+        self.assertEqual(self.dialog.result, "fresh")
+
+    def test_name_dialog_shows_validation_error_and_stays_open(self) -> None:
+        self.dialog.name_entry.delete(0, "end")
+        self.dialog.name_entry.insert(0, "9lives")
+        self.dialog.accept()
+        self.assertIsNone(self.dialog.result)
+        self.assertIn("starts with a letter", self.dialog.error_label["text"])
+        self.assertTrue(self.dialog.winfo_exists())
+
+    def test_escape_cancels(self) -> None:
+        run_binding(self.dialog, "<Escape>")
+        self.assertIsNone(self.dialog.result)
+        self.assertFalse(self.dialog.winfo_exists())
+
+    def test_closing_the_window_cancels(self) -> None:
+        close = self.dialog.protocol("WM_DELETE_WINDOW")
+        self.dialog.tk.call(close)
+        self.assertIsNone(self.dialog.result)
+        self.assertFalse(self.dialog.winfo_exists())
+
+    def test_dialog_is_dark(self) -> None:
+        self.assertEqual(self.dialog.cget("background"), MIDNIGHT.background)
+
+
+class NewBotDialogTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dialog = NewBotDialog(hidden_root(self), checked)
+
+    def test_new_bot_dialog_defaults_to_empty(self) -> None:
+        self.assertEqual(self.dialog.template_switch.selected, "Empty")
+
+    def test_new_bot_dialog_returns_name_and_template(self) -> None:
+        self.dialog.name_entry.insert(0, "runner")
+        self.dialog.template_switch.select("Hard")
+        self.dialog.accept()
+        self.assertEqual(self.dialog.result, NewBot("runner", "Hard"))
+
+    def test_template_description_follows_the_choice(self) -> None:
+        before = self.dialog.description_label["text"]
+        self.dialog.template_switch.select("Medium")
+        self.assertNotEqual(self.dialog.description_label["text"], before)
+
+    def test_invalid_name_keeps_the_dialog_open(self) -> None:
+        self.dialog.accept()
+        self.assertIsNone(self.dialog.result)
+        self.assertNotEqual(self.dialog.error_label["text"], "")
+
+
+class ConfirmDialogTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dialog = ConfirmDialog(
+            hidden_root(self),
+            "Unsaved changes",
+            "Save changes to alpha?",
+            [("Save", True), ("Don't save", False)],
+        )
+
+    def test_confirm_dialog_returns_chosen_value(self) -> None:
+        self.dialog.choose(1)
+        self.assertIs(self.dialog.result, False)
+        self.assertFalse(self.dialog.winfo_exists())
+
+    def test_return_picks_the_first_choice(self) -> None:
+        run_binding(self.dialog, "<Return>")
+        self.assertIs(self.dialog.result, True)
+
+    def test_cancel_gives_none(self) -> None:
+        self.dialog.cancel()
+        self.assertIsNone(self.dialog.result)
+
+    def test_buttons_follow_the_choices(self) -> None:
+        texts = [button.text for button in self.dialog.buttons]
+        self.assertEqual(texts, ["Save", "Don't save", "Cancel"])
+
+
+class TransientTest(unittest.TestCase):
+    def test_dialog_belongs_to_the_parent_window(self) -> None:
+        root = hidden_root(self)
+        window = tk.Toplevel(root)
+        self.addCleanup(window.destroy)
+        dialog = NameDialog(window, "Copy", "", checked)
+        self.assertEqual(str(dialog.transient()), str(window))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -5,10 +5,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from arena.bots.library import TEMPLATE
+from arena.bots.library import template_source
 from arena.rules import Rules
 from arena.runtime.bot_check import CheckResult, check_bot_text
 
+EMPTY = template_source("Empty", "my_bot")
 RULES = Rules(turn_time_limit_ms=200, bot_kill_timeout_ms=600)
 TWO_BOTS = """\
 class One:
@@ -29,7 +30,7 @@ class Two:
 class CheckBotTextTest(unittest.TestCase):
     def test_good_bot_is_ready(self) -> None:
         self.assertEqual(
-            check_bot_text("my_bot", TEMPLATE, RULES),
+            check_bot_text("my_bot", EMPTY, RULES),
             CheckResult(True, "Bot 'my_bot' is ready to play."),
         )
 
@@ -71,7 +72,7 @@ class CheckBotTextTest(unittest.TestCase):
                 "arena.runtime.bot_check.tempfile.mkdtemp",
                 return_value=str(folder),
             ):
-                check_bot_text("my_bot", TEMPLATE, RULES)
+                check_bot_text("my_bot", EMPTY, RULES)
             self.assertFalse(folder.exists())
 
 

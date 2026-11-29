@@ -22,44 +22,22 @@ _REGISTRY_LINES: Final = frozenset(
 )
 _NAME_LINE: Final = re.compile(r"""^(\s+)name\s*=\s*(["']).*\2\s*$""")
 
-TEMPLATE: Final = '''"""My bot: brings its nearest crystal home.
+TEMPLATE_NAMES: Final = ("Empty", "Easy", "Medium", "Hard")
+EMPTY_TEMPLATE: Final = '''"""My bot: a starting point for your own bot.
 
-Change decide() to make it smarter. Everything a bot needs comes from
-arena.api: Action, Direction, Position, BotState and the helpers
-distance, distances_from, shortest_path, next_step and bullet_path.
+decide() is called once per turn with everything the bot can see and
+returns one action. The Guide page lists all of it: the state, the
+actions and the helpers in arena.api.
 """
 
-from arena.api import Action, BotState, distance, next_step
+from arena.api import Action, BotState
 
 
 class MyBot:
     name = "My bot"
 
     def decide(self, state: BotState) -> Action:
-        me = state.me
-        home = state.map.base_of(me.side)
-        full = me.carrying == state.rules.carry_capacity
-        if me.carrying_golden:
-            target = home
-            reason = "bringing the golden crystal home"
-        elif state.golden is not None:
-            target = state.golden
-            reason = "going for the golden crystal"
-        elif full or (me.carrying > 0 and not state.crystals):
-            target = home
-            reason = f"going home with {me.carrying}"
-        elif state.crystals:
-            target = min(
-                state.crystals,
-                key=lambda cell: distance(me.position, cell),
-            )
-            reason = f"crystal at ({target.x}, {target.y})"
-        else:
-            return Action.wait("nothing left to collect")
-        direction = next_step(state.map, me.position, target)
-        if direction is None:
-            return Action.wait("no way there")
-        return Action.move(direction, reason)
+        return Action.wait("thinking")
 '''
 
 
@@ -177,6 +155,26 @@ class UserBotLibrary:
             message = f"there is no bot named '{name}'"
             raise BotFileError(message)
         return path
+
+
+def template_source(template: str, name: str) -> str:
+    """The code a new bot starts from, named ``name``.
+
+    ``Empty`` is a bot that only waits; the others are copies of the
+    built-in bots of the same name.
+
+    >>> 'name = "mine"' in template_source("Empty", "mine")
+    True
+
+    Raises:
+        ValueError: If ``template`` is not one of :data:`TEMPLATE_NAMES`.
+    """
+    if template not in TEMPLATE_NAMES:
+        message = f"unknown template: {template}"
+        raise ValueError(message)
+    if template == "Empty":
+        return with_bot_name(EMPTY_TEMPLATE, name)
+    return copy_of_builtin(builtin_source(template), name)
 
 
 def builtin_source(name: str) -> str:

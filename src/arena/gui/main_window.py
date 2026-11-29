@@ -12,11 +12,12 @@ left behind.
 import time
 import tkinter as tk
 from collections.abc import Callable
-from tkinter import messagebox, ttk
+from tkinter import ttk
 from typing import Final
 
 from arena.application import Application
 from arena.bots.source import BotSource
+from arena.gui.dialogs import show_error
 from arena.gui.editor_tab import EditorTab
 from arena.gui.formatting import result_text
 from arena.gui.history_tab import HistoryTab
@@ -309,9 +310,7 @@ class MainWindow:
         self._ending = True
         self.play_tab.show_error(event.message)
         self.show_tab(self.play_tab)
-        messagebox.showerror(
-            "The match could not start", event.message, parent=self.window
-        )
+        show_error(self.window, "The match could not start", event.message)
 
     def _check_bot(self, name: str, text: str) -> CheckResult:
         """Check a bot with the application's rules (in a worker thread)."""

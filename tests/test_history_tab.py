@@ -120,18 +120,14 @@ class HistoryTabTest(unittest.TestCase):
         self.tab.table.selection_set(self.rows()[0])
         self.tab.open_button.invoke()
         self.assertEqual(self.opened[0].summary.seed, 12)
-        with mock.patch(
-            "arena.gui.history_tab.messagebox.askyesno", return_value=True
-        ):
+        with mock.patch("arena.gui.history_tab.ask_yes_no", return_value=True):
             self.tab.delete_button.invoke()
         self.assertEqual(self.column("seed"), ["11"])
         self.assertEqual(len(self.deleted), 1)
 
     def test_delete_removes_selected_match(self) -> None:
         self.tab.table.selection_set(self.rows()[1])
-        with mock.patch(
-            "arena.gui.history_tab.messagebox.askyesno", return_value=True
-        ):
+        with mock.patch("arena.gui.history_tab.ask_yes_no", return_value=True):
             self.tab.delete_button.invoke()
         self.assertEqual(self.column("seed"), ["10"])
         self.assertEqual(len(self.repository.list_matches()), 3)
@@ -140,14 +136,14 @@ class HistoryTabTest(unittest.TestCase):
     def test_declined_delete_keeps_the_match(self) -> None:
         self.tab.table.selection_set(self.rows()[1])
         with mock.patch(
-            "arena.gui.history_tab.messagebox.askyesno", return_value=False
+            "arena.gui.history_tab.ask_yes_no", return_value=False
         ):
             self.tab.delete_button.invoke()
         self.assertEqual(len(self.repository.list_matches()), 4)
         self.assertEqual(self.deleted, [])
 
     def test_delete_without_selection_does_nothing(self) -> None:
-        with mock.patch("arena.gui.history_tab.messagebox.askyesno") as ask:
+        with mock.patch("arena.gui.history_tab.ask_yes_no") as ask:
             self.tab.delete_button.invoke()
         ask.assert_not_called()
         self.assertEqual(len(self.repository.list_matches()), 4)

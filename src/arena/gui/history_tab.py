@@ -9,9 +9,10 @@ record is marked with a star.
 import tkinter as tk
 from collections.abc import Callable, Sequence
 from datetime import datetime
-from tkinter import messagebox, ttk
+from tkinter import ttk
 from typing import Final
 
+from arena.gui.dialogs import ask_yes_no
 from arena.gui.history_table import (
     DUEL_COLUMNS,
     SOLO_COLUMNS,
@@ -127,10 +128,8 @@ class HistoryTab(ttk.Frame):
         match_id = self._selected_id()
         if match_id is None:
             return
-        if not messagebox.askyesno(
-            "Delete match",
-            "Delete the selected match from the history?",
-            parent=self,
+        if not ask_yes_no(
+            self, "Delete match", "Delete the selected match from the history?"
         ):
             return
         self.repository.delete_match(match_id)

@@ -13,10 +13,10 @@ from tkinter import messagebox, simpledialog, ttk
 from typing import Final, TypeAlias
 
 from arena.bots.library import (
-    TEMPLATE,
     UserBotLibrary,
     builtin_source,
     copy_of_builtin,
+    template_source,
     with_bot_name,
 )
 from arena.bots.registry import builtin_bots
@@ -300,7 +300,7 @@ class EditorTab(ttk.Frame):
         typed = self._ask_name("New bot")
         if typed is None:
             return
-        self._create(typed, lambda name: with_bot_name(TEMPLATE, name))
+        self._create(typed, lambda name: template_source("Empty", name))
 
     def _copy(self) -> None:
         """Create a user bot from the shown bot."""

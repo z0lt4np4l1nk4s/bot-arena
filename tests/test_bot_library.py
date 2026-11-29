@@ -3,21 +3,20 @@
 import stat
 import tempfile
 import unittest
-from dataclasses import replace
 from pathlib import Path
 
 from arena.bots.library import (
-    TEMPLATE,
+    TEMPLATE_NAMES,
     UserBotLibrary,
     builtin_source,
     copy_of_builtin,
+    template_source,
 )
 from arena.bots.loader import load_bot_class
 from arena.bots.registry import builtin_bots
 from arena.engine.modes import Duel
 from arena.errors import BotFileError
 from arena.model.actions import Action
-from arena.model.geometry import Position
 from arena.model.side import Side
 
 
@@ -112,24 +111,31 @@ class UserBotLibraryTest(unittest.TestCase):
         raw = (self.folder / "lines.py").read_bytes()
         self.assertEqual(raw, b"a = 1\nb = 2\n")
 
-    def test_template_is_a_working_bot(self) -> None:
-        path = self.library.create("starter", TEMPLATE)
-        bot = load_bot_class(path)()
+    def test_template_names(self) -> None:
+        self.assertEqual(TEMPLATE_NAMES, ("Empty", "Easy", "Medium", "Hard"))
+
+    def test_every_template_loads_and_plays(self) -> None:
         duel = Duel()
         view = duel.state_for_bot(duel.setup_map(1), Side.BLUE)
-        self.assertIsInstance(bot.decide(view), Action)
+        for template in TEMPLATE_NAMES:
+            with self.subTest(template=template):
+                name = f"from_{template.lower()}"
+                text = template_source(template, name)
+                path = self.library.create(name, text)
+                bot_class = load_bot_class(path)
+                self.assertEqual(bot_class.name, name)
+                self.assertIsInstance(bot_class().decide(view), Action)
 
-    def test_template_goes_for_golden(self) -> None:
-        path = self.library.create("starter", TEMPLATE)
+    def test_empty_template_waits(self) -> None:
+        path = self.library.create("idle", template_source("Empty", "idle"))
         bot = load_bot_class(path)()
         duel = Duel()
-        start = duel.setup_map(1)
-        golden = Position(9, 10)
-        state = replace(
-            start, crystals={Side.BLUE: {}, Side.RED: {}}, golden=golden
-        )
-        action = bot.decide(duel.state_for_bot(state, Side.BLUE))
-        self.assertIn("golden", action.message)
+        action = bot.decide(duel.state_for_bot(duel.setup_map(1), Side.RED))
+        self.assertEqual(action, Action.wait("thinking"))
+
+    def test_unknown_template_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            template_source("Expert", "mine")
 
     def test_copy_of_every_builtin_loads(self) -> None:
         for name in builtin_bots():

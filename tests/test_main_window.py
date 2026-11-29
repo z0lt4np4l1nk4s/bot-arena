@@ -10,7 +10,7 @@ from tkinter import ttk
 from unittest import mock
 
 from applications import add_broken_bot, make_application, wait_for
-from arena.bots.library import TEMPLATE
+from arena.bots.library import template_source
 from arena.bots.source import BotSource
 from arena.gui.main_window import MainWindow, starting_geometry
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
@@ -111,9 +111,7 @@ class MainWindowTest(unittest.TestCase):
     def test_failed_match_reports_error_and_enables_start(self) -> None:
         window = self.open_window()
         broken = BotSource.from_file(add_broken_bot(self.application))
-        with mock.patch(
-            "arena.gui.main_window.messagebox.showerror"
-        ) as show_error:
+        with mock.patch("arena.gui.main_window.show_error") as show_error:
             window.start_match(ModeKind.DUEL, broken, EASY, 3)
             self.assertTrue(
                 wait_for(lambda: self.match_over(window), 10, self.root.update)
@@ -166,9 +164,7 @@ class MainWindowTest(unittest.TestCase):
     def test_deleting_the_open_match_clears_the_viewer(self) -> None:
         window = self.open_window()
         self.open_from_history(window)
-        with mock.patch(
-            "arena.gui.history_tab.messagebox.askyesno", return_value=True
-        ):
+        with mock.patch("arena.gui.history_tab.ask_yes_no", return_value=True):
             window.history_tab.delete_button.invoke()
         self.assertIsNone(window.viewer.match_id)
         self.assertIsNone(window.viewer.playback)
@@ -294,7 +290,9 @@ class MainWindowTest(unittest.TestCase):
 
     def test_check_from_the_window_uses_a_real_process(self) -> None:
         window = self.open_window()
-        self.application.library.create("checked", TEMPLATE)
+        self.application.library.create(
+            "checked", template_source("Empty", "checked")
+        )
         editor = window.editor_tab
         editor.refresh()
         editor.select_bot("checked")
