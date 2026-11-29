@@ -14,6 +14,7 @@ from typing import Final
 
 from arena.gui.rounded import RoundedButton
 from arena.gui.theme import BODY_FONT, HEADING_FONT, MIDNIGHT, SMALL_FONT
+from arena.gui.tooltip import tooltip_left
 
 WEEKDAYS: Final = ("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
 DATE_FORMAT: Final = "%d.%m.%Y"
@@ -220,9 +221,14 @@ class DateField(ttk.Frame):
         popup = CalendarPopup(
             self, self._value or self.today, self.today, self.set_value
         )
+        popup.update_idletasks()
+        left = tooltip_left(
+            self.winfo_rootx(),
+            popup.winfo_reqwidth(),
+            popup.winfo_screenwidth(),
+        )
         popup.geometry(
-            f"+{self.winfo_rootx()}"
-            f"+{self.winfo_rooty() + self.winfo_height() + 4}"
+            f"+{left}+{self.winfo_rooty() + self.winfo_height() + 4}"
         )
         popup.focus_set()
         return popup

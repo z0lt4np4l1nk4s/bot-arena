@@ -195,6 +195,15 @@ class HistoryTabTest(unittest.TestCase):
         self.assertEqual(len(self.repository.list_matches()), 4)
         self.assertEqual(self.deleted, [])
 
+    def test_filters_sit_next_to_the_switch(self) -> None:
+        for widget in (
+            self.tab.bot_combo,
+            self.tab.from_field,
+            self.tab.to_field,
+        ):
+            with self.subTest(widget=widget):
+                self.assertEqual(widget.pack_info()["side"], "left")
+
     def test_date_filter_limits_rows(self) -> None:
         old = variant(8)
         old = dataclasses.replace(

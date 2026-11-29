@@ -54,6 +54,12 @@ class DateFieldTest(unittest.TestCase):
         popup.pick(3)
         self.assertEqual(self.field.value, date(2026, 10, 3))
 
+    def test_calendar_stays_on_the_screen(self) -> None:
+        popup = self.field.open_calendar()
+        popup.update_idletasks()
+        right = popup.winfo_rootx() + popup.winfo_reqwidth()
+        self.assertLessEqual(right, popup.winfo_screenwidth())
+
     def test_clear_empties_the_field(self) -> None:
         self.field.set_value(date(2026, 11, 1))
         popup = self.field.open_calendar()
