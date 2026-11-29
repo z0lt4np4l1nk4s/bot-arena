@@ -57,15 +57,15 @@ class Playback:
 
     @property
     def label(self) -> str:
-        """The turn counter, for example ``"Turn 47 / 200"``.
+        """The turn counter, ``"Turn 47 / 120"`` or just ``"Turn 47"``.
 
-        The total is the turn limit until the viewer has shown the last
-        turn of a finished match: bots often finish long before anyone
-        watches them, and the real length would give the ending away.
+        The total shows only once the viewer has reached the last turn of
+        a finished match: bots often finish long before anyone watches
+        them, and the real length would give the ending away.
         """
-        known = self.finished and self.furthest >= self.available
-        total = self.available if known else self.max_turns
-        return f"Turn {self.current} / {total}"
+        if self.finished and self.furthest >= self.available:
+            return f"Turn {self.current} / {self.available}"
+        return f"Turn {self.current}"
 
     def first(self) -> None:
         """Go to the start and pause."""

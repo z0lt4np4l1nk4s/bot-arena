@@ -105,7 +105,7 @@ class MatchViewerTest(unittest.TestCase):
         self.assertEqual(playback.available, 3)
         self.assertLess(playback.current, 3)
         self.viewer.last_button.invoke()
-        self.assertEqual(self.label(), "Turn 3 / 30")
+        self.assertEqual(self.label(), "Turn 3")
 
     def test_live_log_shows_only_turns_already_shown(self) -> None:
         self.viewer.start_live(RECORDED.summary, RECORDED.initial_state)
@@ -123,7 +123,7 @@ class MatchViewerTest(unittest.TestCase):
         self.viewer.start_live(short.summary, short.initial_state)
         self.viewer.first_button.invoke()
         self.viewer.finish_live(short)
-        self.assertEqual(self.label(), f"Turn 0 / {TURNS}")
+        self.assertEqual(self.label(), "Turn 0")
         self.assertEqual(self.viewer.log.get_children(), ())
         self.viewer.last_button.invoke()
         self.assertEqual(self.label(), "Turn 12 / 12")

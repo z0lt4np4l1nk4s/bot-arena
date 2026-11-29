@@ -109,10 +109,10 @@ class RecordedTest(unittest.TestCase):
         playback.next()
         self.assertEqual(playback.current, 10)
 
-    def test_label_uses_max_turns_until_finished(self) -> None:
+    def test_label_shows_no_total_until_finished(self) -> None:
         playback = live(47)
         playback.last()
-        self.assertEqual(playback.label, "Turn 47 / 200")
+        self.assertEqual(playback.label, "Turn 47")
         playback.finish()
         self.assertEqual(playback.label, "Turn 47 / 47")
 
@@ -122,7 +122,7 @@ class RecordedTest(unittest.TestCase):
         playback = Playback(max_turns=200, available=47)
         playback.jump(10)
         playback.finish()
-        self.assertEqual(playback.label, "Turn 10 / 200")
+        self.assertEqual(playback.label, "Turn 10")
         playback.last()
         self.assertEqual(playback.label, "Turn 47 / 47")
 
