@@ -12,6 +12,7 @@ from unittest import mock
 from applications import add_broken_bot, make_application, wait_for
 from arena.bots.library import template_source
 from arena.bots.source import BotSource
+from arena.gui.dialogs import NewBot
 from arena.gui.main_window import MainWindow, starting_geometry
 from arena.gui.sounds import SilentSoundPlayer, SoundEffects
 from arena.model.state import ModeKind
@@ -184,11 +185,11 @@ class MainWindowTest(unittest.TestCase):
         )
 
     def test_no_ttk_buttons_left_on_pages(self) -> None:
-        # The Editor's buttons are replaced in its own task.
         window = self.open_window()
         pages = (
             window.play_tab,
             window.viewer,
+            window.editor_tab,
             window.history_tab,
             window.series_tab,
         )
@@ -262,8 +263,8 @@ class MainWindowTest(unittest.TestCase):
     def test_new_bot_appears_in_play_tab(self) -> None:
         window = self.open_window()
         with mock.patch(
-            "arena.gui.editor_tab.simpledialog.askstring",
-            return_value="fresh_bot",
+            "arena.gui.editor_tab.ask_new_bot",
+            return_value=NewBot("fresh_bot", "Empty"),
         ):
             window.editor_tab.new_button.invoke()
         self.assertIn("fresh_bot", window.play_tab.blue_combo.cget("values"))
@@ -278,7 +279,7 @@ class MainWindowTest(unittest.TestCase):
     def test_closing_with_unsaved_changes_asks(self) -> None:
         window = self.open_window()
         self.write_unsaved_bot(window)
-        ask = "arena.gui.editor_tab.messagebox.askyesnocancel"
+        ask = "arena.gui.editor_tab.ask_save_changes"
         with mock.patch(ask, return_value=None):
             window.close()
         self.root.update()
@@ -299,11 +300,12 @@ class MainWindowTest(unittest.TestCase):
         editor.check_button.invoke()
 
         def message() -> str:
-            return str(editor.message_label.cget("text"))
+            return str(editor.toast.message_label.cget("text"))
 
         self.assertTrue(
             wait_for(lambda: "ready" in message(), 15, self.root.update)
         )
+        self.assertEqual(editor.toast.state, "success")
 
 
 if __name__ == "__main__":

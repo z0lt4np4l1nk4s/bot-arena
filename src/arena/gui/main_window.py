@@ -126,6 +126,8 @@ class MainWindow:
             application.library,
             self._check_bot,
             self.play_tab.refresh_bots,
+            # The guide page arrives with its own task; nothing to open yet.
+            lambda: None,
         )
         self.series_tab = SeriesTab(
             self.content,

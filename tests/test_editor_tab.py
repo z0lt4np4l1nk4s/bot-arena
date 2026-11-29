@@ -1,4 +1,4 @@
-"""Tests for the Editor tab: managing, editing and checking bots."""
+"""Tests for the Editor page: managing, editing and checking bots."""
 
 import tempfile
 import threading
@@ -8,13 +8,17 @@ from unittest import mock
 
 from applications import wait_for
 from arena.bots.library import UserBotLibrary
-from arena.gui.editor_tab import EditorTab
+from arena.gui.bot_list import BotEntry
+from arena.gui.dialogs import NewBot
+from arena.gui.editor_tab import CheckFunction, EditorTab
+from arena.gui.theme import MIDNIGHT
 from arena.runtime.bot_check import CheckResult
-from gui_support import hidden_root
+from gui_support import hidden_root, run_binding
 
-ASK_NAME = "arena.gui.editor_tab.simpledialog.askstring"
-ASK_YES_NO = "arena.gui.editor_tab.messagebox.askyesno"
-ASK_SAVE = "arena.gui.editor_tab.messagebox.askyesnocancel"
+ASK_NEW = "arena.gui.editor_tab.ask_new_bot"
+ASK_NAME = "arena.gui.editor_tab.ask_name"
+ASK_YES_NO = "arena.gui.editor_tab.ask_yes_no"
+ASK_SAVE = "arena.gui.editor_tab.ask_save_changes"
 
 
 class EditorTabTest(unittest.TestCase):
@@ -27,11 +31,19 @@ class EditorTabTest(unittest.TestCase):
         self.checked: list[tuple[str, str]] = []
         self.check_result = CheckResult(True, "Bot 'alpha' is ready to play.")
         self.changes = 0
+        self.helps = 0
         self.root = hidden_root(self)
-        self.tab = EditorTab(
-            self.root, self.library, self.check, self.count_change
-        )
+        self.tab = self.make_tab(self.check)
         self.tab.pack()
+
+    def make_tab(self, check: CheckFunction) -> EditorTab:
+        return EditorTab(
+            self.root,
+            self.library,
+            check,
+            self.count_change,
+            self.count_help,
+        )
 
     def check(self, name: str, text: str) -> CheckResult:
         self.checked.append((name, text))
@@ -40,88 +52,102 @@ class EditorTabTest(unittest.TestCase):
     def count_change(self) -> None:
         self.changes += 1
 
+    def count_help(self) -> None:
+        self.helps += 1
+
     def message(self) -> str:
         return str(self.tab.message_label.cget("text"))
 
     def listed(self) -> list[str]:
-        return [
-            str(self.tab.bot_list.item(item, "text"))
-            for item in self.tab.bot_list.get_children()
-        ]
+        return [entry.name for entry in self.tab.bot_list.shown]
 
-    def wait_for_check(self) -> bool:
+    def type_text(self, text: str) -> None:
+        self.tab.editor.text_widget.insert("end", text)
+        self.tab.editor.refresh_now()
+
+    def wait_for_check(self, tab: EditorTab | None = None) -> bool:
+        shown = tab or self.tab
         return wait_for(
-            lambda: self.tab.check_button.instate(["!disabled"]),
+            lambda: shown.check_button.instate(["!disabled"]),
             5,
             self.root.update,
         )
 
     def test_lists_builtins_first_then_user_bots(self) -> None:
         self.assertEqual(
-            self.listed(),
-            [
-                "Easy (built-in)",
-                "Hard (built-in)",
-                "Medium (built-in)",
-                "alpha",
-                "beta",
-            ],
+            self.listed(), ["Easy", "Hard", "Medium", "alpha", "beta"]
         )
 
     def test_builtin_bot_is_read_only(self) -> None:
         self.tab.select_bot("Hard")
         self.assertIn("class HardBot", self.tab.editor.text)
-        for button in (
-            self.tab.save_button,
-            self.tab.rename_button,
-            self.tab.delete_button,
-            self.tab.check_button,
-        ):
-            self.assertTrue(button.instate(["disabled"]))
+        self.assertTrue(self.tab.check_button.instate(["disabled"]))
+        self.assertTrue(self.tab.tidy_button.instate(["disabled"]))
         self.tab.editor.text_widget.insert("1.0", "typed")
         self.assertNotIn("typed", self.tab.editor.text)
         self.assertFalse(self.tab.has_unsaved_changes)
+        self.assertEqual(self.tab.save_button.winfo_manager(), "")
 
     def test_selecting_a_user_bot_shows_its_text(self) -> None:
         self.tab.select_bot("beta")
         self.assertEqual(self.tab.current_name, "beta")
         self.assertEqual(self.tab.editor.text, "b = 2\n")
-        self.assertTrue(self.tab.save_button.instate(["!disabled"]))
+        self.assertTrue(self.tab.check_button.instate(["!disabled"]))
 
-    def test_new_bot_from_template(self) -> None:
-        with mock.patch(ASK_NAME, return_value="my_bot"):
-            self.tab.new_button.invoke()
-        self.assertIn("my_bot", self.library.names())
-        self.assertEqual(self.tab.current_name, "my_bot")
-        self.assertIn('name = "my_bot"', self.tab.editor.text)
-        self.assertEqual(self.changes, 1)
+    def test_row_click_opens_the_bot(self) -> None:
+        self.tab.bot_list.on_open(BotEntry("beta", False))
+        self.assertEqual(self.tab.current_name, "beta")
 
-    def test_cancelled_name_does_nothing(self) -> None:
-        with mock.patch(ASK_NAME, return_value=None):
+    def test_save_button_only_with_changes(self) -> None:
+        self.tab.select_bot("alpha")
+        self.assertEqual(self.tab.save_button.winfo_manager(), "")
+        self.type_text("c = 3\n")
+        self.assertNotEqual(self.tab.save_button.winfo_manager(), "")
+        self.assertIn("●", str(self.tab.title_label.cget("text")))
+        self.tab.save_button.invoke()
+        self.assertEqual(self.tab.save_button.winfo_manager(), "")
+
+    def test_save_writes_the_file(self) -> None:
+        self.tab.select_bot("alpha")
+        self.type_text("c = 3")
+        self.assertTrue(self.tab.has_unsaved_changes)
+        self.tab.save_button.invoke()
+        self.assertEqual(self.library.read("alpha"), "a = 1\nc = 3")
+        self.assertFalse(self.tab.has_unsaved_changes)
+
+    def test_ctrl_s_saves(self) -> None:
+        self.tab.select_bot("alpha")
+        self.type_text("c = 3\n")
+        run_binding(self.tab.editor.text_widget, "<Control-s>")
+        self.assertEqual(self.library.read("alpha"), "a = 1\nc = 3\n")
+
+    def test_new_bot_from_each_template(self) -> None:
+        for template in ("Empty", "Hard"):
+            with self.subTest(template=template):
+                name = f"from_{template.lower()}"
+                with mock.patch(ASK_NEW, return_value=NewBot(name, template)):
+                    self.tab.new_button.invoke()
+                self.assertIn(name, self.library.names())
+                self.assertEqual(self.tab.current_name, name)
+                self.assertIn(f'name = "{name}"', self.tab.editor.text)
+        self.assertEqual(self.changes, 2)
+
+    def test_cancelled_new_bot_does_nothing(self) -> None:
+        with mock.patch(ASK_NEW, return_value=None):
             self.tab.new_button.invoke()
         self.assertEqual(self.library.names(), ["alpha", "beta"])
         self.assertEqual(self.changes, 0)
 
     def test_invalid_new_name_shows_error(self) -> None:
-        with mock.patch(ASK_NAME, return_value="../evil"):
+        with mock.patch(ASK_NEW, return_value=NewBot("../evil", "Empty")):
             self.tab.new_button.invoke()
         self.assertIn("starts with a letter", self.message())
         self.assertEqual(self.library.names(), ["alpha", "beta"])
 
-    def test_save_writes_the_file(self) -> None:
-        self.tab.select_bot("alpha")
-        self.tab.editor.text_widget.insert("end", "c = 3")
-        self.tab.editor.refresh_now()
-        self.assertTrue(self.tab.has_unsaved_changes)
-        self.assertTrue(str(self.tab.title_label.cget("text")).endswith("*"))
-        self.tab.save_button.invoke()
-        self.assertEqual(self.library.read("alpha"), "a = 1\nc = 3")
-        self.assertFalse(self.tab.has_unsaved_changes)
-
-    def test_copy_builtin_creates_user_copy(self) -> None:
-        self.tab.select_bot("Medium")
-        with mock.patch(ASK_NAME, return_value="my_medium"):
-            self.tab.copy_button.invoke()
+    def test_copy_bot_from_its_row(self) -> None:
+        with mock.patch(ASK_NAME, return_value="my_medium") as ask:
+            self.tab.copy_bot("Medium")
+        self.assertEqual(ask.call_args.args[2], "my_medium")
         text = self.library.read("my_medium")
         self.assertNotIn("register_builtin", text)
         self.assertIn('name = "my_medium"', text)
@@ -130,33 +156,66 @@ class EditorTabTest(unittest.TestCase):
     def test_rename_keeps_the_text(self) -> None:
         self.tab.select_bot("alpha")
         with mock.patch(ASK_NAME, return_value="gamma"):
-            self.tab.rename_button.invoke()
+            self.tab.rename_bot("alpha")
         self.assertEqual(self.library.names(), ["beta", "gamma"])
         self.assertEqual(self.library.read("gamma"), "a = 1\n")
         self.assertEqual(self.tab.current_name, "gamma")
         self.assertIn("gamma", self.listed())
 
+    def test_rename_another_bot_keeps_the_open_one(self) -> None:
+        self.tab.select_bot("alpha")
+        with mock.patch(ASK_NAME, return_value="gamma"):
+            self.tab.rename_bot("beta")
+        self.assertEqual(self.library.names(), ["alpha", "gamma"])
+        self.assertEqual(self.tab.current_name, "alpha")
+
     def test_delete_asks_and_removes(self) -> None:
         self.tab.select_bot("alpha")
         with mock.patch(ASK_YES_NO, return_value=False):
-            self.tab.delete_button.invoke()
+            self.tab.delete_bot("alpha")
         self.assertIn("alpha", self.library.names())
         with mock.patch(ASK_YES_NO, return_value=True):
-            self.tab.delete_button.invoke()
+            self.tab.delete_bot("alpha")
         self.assertEqual(self.library.names(), ["beta"])
         self.assertIsNone(self.tab.current_name)
         self.assertEqual(self.changes, 1)
 
-    def test_check_shows_error_line(self) -> None:
+    def test_deleting_the_open_bot_with_changes_asks_first(self) -> None:
+        self.tab.select_bot("alpha")
+        self.type_text("keep = 1\n")
+        with mock.patch(ASK_YES_NO, return_value=False) as ask:
+            self.tab.delete_bot("alpha")
+        self.assertIn("unsaved", ask.call_args.args[2])
+        self.assertIn("alpha", self.library.names())
+        self.assertIn("keep = 1", self.tab.editor.text)
+
+    def test_search_keeps_the_open_bot(self) -> None:
+        self.tab.select_bot("alpha")
+        self.tab.bot_list.search_entry.insert(0, "bet")
+        self.assertEqual(self.listed(), ["beta"])
+        self.assertEqual(self.tab.current_name, "alpha")
+        self.tab.bot_list.search_entry.delete(0, "end")
+        row = self.tab.bot_list.rows[BotEntry("alpha", False)]
+        self.assertEqual(row.fill, MIDNIGHT.accent_background)
+
+    def test_check_shows_toast_and_marks_error_line(self) -> None:
         self.check_result = CheckResult(False, "NameError: x", 1)
         self.tab.select_bot("alpha")
         self.tab.check_button.invoke()
         self.assertTrue(self.wait_for_check())
         self.assertEqual(self.checked, [("alpha", "a = 1\n")])
-        self.assertIn("NameError: x", self.message())
-        self.assertIn("line 1", self.message())
+        toast = self.tab.toast
+        self.assertEqual(toast.state, "error")
+        self.assertIn("NameError: x", str(toast.message_label.cget("text")))
+        self.assertEqual(toast.line_label.cget("text"), "line 1")
         ranges = self.tab.editor.text_widget.tag_ranges("error_line")
         self.assertEqual(str(ranges[0]), "1.0")
+
+    def test_successful_check_shows_success_toast(self) -> None:
+        self.tab.select_bot("alpha")
+        self.tab.check_button.invoke()
+        self.assertTrue(self.wait_for_check())
+        self.assertEqual(self.tab.toast.state, "success")
 
     def test_check_uses_unsaved_text(self) -> None:
         self.tab.select_bot("alpha")
@@ -173,59 +232,56 @@ class EditorTabTest(unittest.TestCase):
             release.wait(5)
             return CheckResult(True, "ready")
 
-        tab = EditorTab(self.root, self.library, slow_check, lambda: None)
+        tab = self.make_tab(slow_check)
         tab.select_bot("alpha")
         tab.check_button.invoke()
         self.root.update()
         self.assertTrue(tab.check_button.instate(["disabled"]))
-        self.assertIn("Checking", str(tab.message_label.cget("text")))
+        self.assertEqual(tab.toast.state, "checking")
         tab.select_bot("beta")
         self.assertEqual(tab.current_name, "beta")
         release.set()
-        self.assertTrue(
-            wait_for(
-                lambda: tab.check_button.instate(["!disabled"]),
-                5,
-                self.root.update,
-            )
-        )
+        self.assertTrue(self.wait_for_check(tab))
         # The user moved on to beta, so the result names the checked bot.
         self.assertEqual(
             str(tab.message_label.cget("text")), "Check of alpha: ready"
         )
 
-    def test_late_check_result_does_not_mark_another_bot(self) -> None:
+    def test_late_check_result_shows_no_toast_on_another_bot(self) -> None:
         release = threading.Event()
 
         def slow_failing_check(name: str, text: str) -> CheckResult:
             release.wait(5)
             return CheckResult(False, "NameError: x", 1)
 
-        tab = EditorTab(
-            self.root, self.library, slow_failing_check, lambda: None
-        )
+        tab = self.make_tab(slow_failing_check)
         tab.select_bot("alpha")
         tab.check_button.invoke()
         tab.select_bot("beta")
         release.set()
-        self.assertTrue(
-            wait_for(
-                lambda: tab.check_button.instate(["!disabled"]),
-                5,
-                self.root.update,
-            )
-        )
+        self.assertTrue(self.wait_for_check(tab))
+        self.assertEqual(tab.toast.state, "hidden")
         self.assertEqual(tab.editor.text_widget.tag_ranges("error_line"), ())
         message = str(tab.message_label.cget("text"))
         self.assertIn("alpha", message)
         self.assertIn("NameError: x", message)
+
+    def test_tidy_button_tidies(self) -> None:
+        self.tab.select_bot("alpha")
+        self.type_text("b = 2   ")
+        self.tab.tidy_button.invoke()
+        self.assertEqual(self.tab.editor.text, "a = 1\nb = 2\n")
+
+    def test_help_button_calls_on_help(self) -> None:
+        self.tab.help_button.invoke()
+        self.assertEqual(self.helps, 1)
 
     def test_discarded_changes_are_not_left_on_screen(self) -> None:
         self.tab.select_bot("alpha")
         self.tab.editor.text_widget.insert("end", "thrown_away = 1\n")
         with (
             mock.patch(ASK_SAVE, return_value=False),
-            mock.patch(ASK_NAME, return_value=None),
+            mock.patch(ASK_NEW, return_value=None),
         ):
             self.tab.new_button.invoke()
         self.assertEqual(self.tab.editor.text, "a = 1\n")
@@ -233,7 +289,7 @@ class EditorTabTest(unittest.TestCase):
 
     def test_unreadable_bot_shows_an_error(self) -> None:
         path = self.library.path_of("legacy")
-        path.write_bytes("# \u010d\nx = 1\n".encode("cp1250"))
+        path.write_bytes("# č\nx = 1\n".encode("cp1250"))
         self.tab.refresh()
         self.tab.select_bot("legacy")
         self.assertIn("legacy", self.message())
@@ -260,17 +316,18 @@ class EditorTabTest(unittest.TestCase):
             self.assertFalse(self.tab.confirm_discard())
         self.assertEqual(self.tab.current_name, "alpha")
         self.assertIn("keep = 1", self.tab.editor.text)
-        self.assertEqual(self.tab.bot_list.selection(), ("user/alpha",))
+        row = self.tab.bot_list.rows[BotEntry("alpha", False)]
+        self.assertEqual(row.fill, MIDNIGHT.accent_background)
 
     def test_new_bot_with_unsaved_changes_asks_first(self) -> None:
         self.tab.select_bot("alpha")
         self.tab.editor.text_widget.insert("end", "\nkeep = 1")
         with (
             mock.patch(ASK_SAVE, return_value=None),
-            mock.patch(ASK_NAME) as ask_name,
+            mock.patch(ASK_NEW) as ask_new,
         ):
             self.tab.new_button.invoke()
-        ask_name.assert_not_called()
+        ask_new.assert_not_called()
 
 
 if __name__ == "__main__":

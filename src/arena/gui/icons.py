@@ -256,6 +256,11 @@ class IconButton(tk.Canvas):
             self.icon = icon
             self._draw()
 
+    def set_background(self, colour: str) -> None:
+        """Use another colour behind the icon (e.g. on a selected row)."""
+        self._normal_background = colour
+        self.configure(background=colour)
+
     def set_enabled(self, enabled: bool) -> None:
         """Enable or disable the button."""
         self.enabled = enabled

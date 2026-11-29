@@ -54,7 +54,9 @@ def run_binding(widget: tk.Misc, sequence: str) -> None:
         lambda field: str(widget) if field.group(1) == "W" else "0",
         script,
     )
-    widget.tk.eval(filled)
+    # A handler that returns "break" makes Tk run ``break``; a loop that
+    # runs once gives it something to leave, as event handling would.
+    widget.tk.eval(f"while 1 {{\n{filled}\nbreak\n}}")
 
 
 def item_option(canvas: tk.Canvas, item: int, option: str) -> str:
