@@ -18,6 +18,8 @@ BACKGROUND: Final = MIDNIGHT.surface
 DETAIL_COLOUR: Final = MIDNIGHT.muted
 SELECTED_BACKGROUND: Final = MIDNIGHT.accent_background
 
+WHEEL_BUTTONS: Final = frozenset({4, 5})
+
 
 class CompletionPopup:
     """Suggestions for the word being typed in ``text_widget``."""
@@ -66,8 +68,12 @@ class CompletionPopup:
         # weakly: a removed editor can still be freed.
         popup = weakref.ref(self)
 
-        def on_click_elsewhere(_event: object) -> None:
+        def on_click_elsewhere(event: "tk.Event[tk.Misc]") -> None:
             alive = popup()
+            # On X11 the mouse wheel sends buttons 4 and 5: scrolling the
+            # code is no click elsewhere.
+            if event.num in WHEEL_BUTTONS:
+                return
             if alive is not None and alive.is_open:
                 alive.close()
 

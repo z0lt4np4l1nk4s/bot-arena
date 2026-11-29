@@ -72,6 +72,15 @@ class PlayAgainTest(unittest.TestCase):
         )
         self.assertEqual(self.tab.mode, ModeKind.SOLO)
 
+    def test_nothing_changes_while_a_match_runs(self) -> None:
+        self.tab.set_running(True)
+        before = self.tab.seed_entry.get()
+        bots = {Side.BLUE: "Medium", Side.RED: "Easy"}
+        self.tab.play_again(summary(ModeKind.DUEL, bots, 77))
+        self.assertEqual(self.starts, [])
+        self.assertEqual(self.tab.seed_entry.get(), before)
+        self.assertIn("already running", self.tab.message_label.cget("text"))
+
     def test_a_deleted_bot_cannot_play_again(self) -> None:
         bots = {Side.BLUE: "gone", Side.RED: "Easy"}
         self.tab.play_again(summary(ModeKind.DUEL, bots, 3))

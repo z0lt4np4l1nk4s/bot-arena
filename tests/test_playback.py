@@ -126,6 +126,10 @@ class RecordedTest(unittest.TestCase):
         playback.last()
         self.assertEqual(playback.label, "Turn 47 / 47")
 
+    def test_saved_match_shows_its_length_at_once(self) -> None:
+        playback = Playback(max_turns=200, available=120, finished=True)
+        self.assertEqual(playback.label, "Turn 0 / 120")
+
     def test_furthest_is_the_latest_turn_shown(self) -> None:
         playback = Playback(max_turns=200, available=20)
         playback.jump(12)

@@ -122,7 +122,15 @@ class PlayTab(ttk.Frame):
         self._on_seed_changed()
 
     def play_again(self, summary: MatchSummary) -> None:
-        """Choose the mode, bots and seed of a saved match and start it."""
+        """Choose the mode, bots and seed of a saved match and start it.
+
+        Only one match runs at a time; while one does, nothing changes.
+        """
+        if self.start_button.instate(["disabled"]):
+            self.show_error(
+                "A match is already running; wait for it or stop it."
+            )
+            return
         labels = {
             source.name: label for label, source in self._sources.items()
         }

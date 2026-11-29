@@ -159,6 +159,12 @@ class CompletionKeysTest(unittest.TestCase):
         outside.event_generate("<ButtonPress-1>", when="now")
         self.assertFalse(self.popup_open)
 
+    def test_the_mouse_wheel_does_not_close(self) -> None:
+        self.start("x = state.")
+        self.press("space", control=True)
+        self.text.event_generate("<ButtonPress-4>", when="now")
+        self.assertTrue(self.popup_open)
+
     def test_moving_the_cursor_closes_and_never_corrupts(self) -> None:
         self.start("x = state.me.ca")
         self.press("space", control=True)

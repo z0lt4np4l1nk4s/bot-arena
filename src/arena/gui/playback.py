@@ -59,9 +59,10 @@ class Playback:
     def label(self) -> str:
         """The turn counter, ``"Turn 47 / 120"`` or just ``"Turn 47"``.
 
-        The total shows only once the viewer has reached the last turn of
-        a finished match: bots often finish long before anyone watches
-        them, and the real length would give the ending away.
+        A saved match shows its total at once. A match watched live shows
+        it only once the viewer has reached its last turn: bots often
+        finish long before anyone watches them, and the real length would
+        give the ending away.
         """
         if self.finished and self.furthest >= self.available:
             return f"Turn {self.current} / {self.available}"

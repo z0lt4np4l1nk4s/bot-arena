@@ -154,7 +154,7 @@ class MatchViewer(ttk.Frame):
         self.playback = None
         self.map_canvas.draw(None)
         self.scoreboard.show(None, {}, NO_MATCH)
-        self.turn_label.configure(text="Turn 0 / 0")
+        self.turn_label.configure(text="Turn 0")
         self._set_controls_enabled(False)
 
     def destroy(self) -> None:
