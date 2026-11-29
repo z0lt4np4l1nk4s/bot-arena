@@ -12,11 +12,11 @@ from datetime import datetime
 from tkinter import ttk
 from typing import Final
 
+from arena.gui.date_picker import DateField
 from arena.gui.dialogs import ask_yes_no
 from arena.gui.history_table import (
     ACTIONS,
     DUEL_COLUMNS,
-    PERIODS,
     SOLO_COLUMNS,
     bot_names,
     duel_row,
@@ -25,7 +25,7 @@ from arena.gui.history_table import (
     solo_row,
     sort_summaries,
     winner_tag,
-    within_period,
+    within_range,
 )
 from arena.gui.table_actions import Actions, RowActions
 from arena.gui.theme import MIDNIGHT
@@ -107,11 +107,11 @@ class HistoryTab(ttk.Frame):
         if self._sort_column not in columns or self._sort_column == "record":
             self._sort_column, self._descending = "date", True
         mode = ModeKind.SOLO if solo else ModeKind.DUEL
-        now, period = self.clock(), self.date_combo.get()
+        start, end = self.from_field.value, self.to_field.value
         recent = [
             summary
             for summary in summaries
-            if within_period(summary.played_at, period, now)
+            if within_range(summary.played_at, start, end)
         ]
         shown = sort_summaries(
             filter_summaries(recent, mode, self._bot()),
@@ -180,16 +180,17 @@ class HistoryTab(ttk.Frame):
         bar.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         self.mode_switch = SegmentedSwitch(bar, [DUEL, SOLO], self._on_mode)
         self.mode_switch.pack(side="left")
-        self.date_combo = ttk.Combobox(
-            bar, state="readonly", width=14, values=list(PERIODS)
-        )
-        self.date_combo.set(PERIODS[0])
-        self.date_combo.pack(side="right")
+        today = self.clock().date()
+        self.to_field = DateField(bar, "To", self.refresh, today=today)
+        self.to_field.pack(side="right")
+        self.from_field = DateField(bar, "From", self.refresh, today=today)
+        self.from_field.pack(side="right", padx=(0, 8))
         self.bot_combo = ttk.Combobox(bar, state="readonly", width=22)
         self.bot_combo.set(ALL_BOTS)
         self.bot_combo.pack(side="right", padx=8)
-        for combo in (self.bot_combo, self.date_combo):
-            combo.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
+        self.bot_combo.bind(
+            "<<ComboboxSelected>>", lambda _event: self.refresh()
+        )
 
     def _build_tables(self) -> None:
         """One table per view, in the same place; one is shown at a time."""

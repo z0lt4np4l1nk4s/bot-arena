@@ -2,7 +2,7 @@
 
 import dataclasses
 import unittest
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from unittest import mock
 
 from arena.gui.history_tab import HistoryTab
@@ -206,15 +206,11 @@ class HistoryTabTest(unittest.TestCase):
         self.repository.save_match(old)
         self.tab.refresh()
         self.assertEqual(self.column("seed"), ["10", "9", "8"])
-        for period, seeds in (
-            ("Today", ["10", "9"]),
-            ("Last 7 days", ["10", "9"]),
-            ("Last 30 days", ["10", "9", "8"]),
-        ):
-            with self.subTest(period=period):
-                self.tab.date_combo.set(period)
-                self.tab.refresh()
-                self.assertEqual(self.column("seed"), seeds)
+        self.tab.from_field.set_value(date(2026, 11, 11))
+        self.assertEqual(self.column("seed"), ["10", "9"])
+        self.tab.from_field.set_value(None)
+        self.tab.to_field.set_value(date(2026, 11, 5))
+        self.assertEqual(self.column("seed"), ["8"])
 
     def test_no_open_or_delete_buttons_above_the_table(self) -> None:
         self.assertFalse(hasattr(self.tab, "open_button"))

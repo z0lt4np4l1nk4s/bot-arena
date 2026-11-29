@@ -1,7 +1,7 @@
 """Rows, sorting and filters of the history tables, without any widgets."""
 
 from collections.abc import Callable, Iterable, Mapping
-from datetime import datetime, timedelta
+from datetime import date, datetime
 from types import MappingProxyType
 from typing import Final
 
@@ -23,8 +23,7 @@ DUEL_COLUMNS: Final = (
     *ACTIONS,
 )
 SOLO_COLUMNS: Final = ("date", "bot", "turns", "seed", "record", *ACTIONS)
-PERIODS: Final = ("Any time", "Today", "Last 7 days", "Last 30 days")
-_PERIOD_DAYS: Final = {"Last 7 days": 7, "Last 30 days": 30}
+
 RECORD_MARK: Final = "★ record"
 NO_BOT: Final = "-"
 
@@ -103,26 +102,20 @@ def solo_row(
     )
 
 
-def within_period(played_at: datetime, period: str, now: datetime) -> bool:
-    """Whether a match played at ``played_at`` falls in ``period``.
+def within_range(
+    played_at: datetime, start: date | None, end: date | None
+) -> bool:
+    """Whether a match falls between two days (both included).
 
-    >>> now = datetime(2026, 11, 28, 12, 0)
-    >>> within_period(datetime(2026, 11, 28, 8, 0), "Today", now)
+    ``None`` means no limit on that side.
+
+    >>> within_range(datetime(2026, 11, 28, 8), date(2026, 11, 28), None)
     True
-    >>> within_period(datetime(2026, 11, 20, 8, 0), "Last 7 days", now)
-    False
-
-    Raises:
-        ValueError: If ``period`` is not one of :data:`PERIODS`.
     """
-    if period == "Any time":
-        return True
-    if period == "Today":
-        return played_at.date() == now.date()
-    if period in _PERIOD_DAYS:
-        return played_at >= now - timedelta(days=_PERIOD_DAYS[period])
-    message = f"unknown period: {period}"
-    raise ValueError(message)
+    day = played_at.date()
+    after_start = start is None or day >= start
+    before_end = end is None or day <= end
+    return after_start and before_end
 
 
 def winner_tag(summary: MatchSummary) -> str:

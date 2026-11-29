@@ -2,7 +2,7 @@
 
 import unittest
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 
 from arena.gui.history_table import (
     bot_names,
@@ -13,7 +13,7 @@ from arena.gui.history_table import (
     solo_row,
     sort_summaries,
     winner_tag,
-    within_period,
+    within_range,
 )
 from arena.model.side import Side
 from arena.model.state import ModeKind
@@ -100,24 +100,22 @@ class RowTest(unittest.TestCase):
             ),
         )
 
-    def test_within_period(self) -> None:
-        now = datetime(2026, 11, 28, 12, 0)
+    def test_within_range_includes_both_days(self) -> None:
+        start, end = date(2026, 11, 10), date(2026, 11, 20)
         cases = [
-            (datetime(2020, 1, 1), "Any time", True),
-            (datetime(2026, 11, 28, 0, 1), "Today", True),
-            (datetime(2026, 11, 27, 23, 59), "Today", False),
-            (datetime(2026, 11, 21, 12, 0), "Last 7 days", True),
-            (datetime(2026, 11, 21, 11, 59), "Last 7 days", False),
-            (datetime(2026, 10, 29, 12, 0), "Last 30 days", True),
-            (datetime(2026, 10, 29, 11, 0), "Last 30 days", False),
+            (datetime(2026, 11, 10, 0, 0), True),
+            (datetime(2026, 11, 20, 23, 59), True),
+            (datetime(2026, 11, 9, 23, 59), False),
+            (datetime(2026, 11, 21, 0, 0), False),
         ]
-        for played_at, period, expected in cases:
-            with self.subTest(period=period, played_at=played_at):
-                self.assertIs(within_period(played_at, period, now), expected)
+        for played_at, expected in cases:
+            with self.subTest(played_at=played_at):
+                self.assertIs(within_range(played_at, start, end), expected)
 
-    def test_unknown_period_is_rejected(self) -> None:
-        with self.assertRaises(ValueError):
-            within_period(NOW, "Last year", NOW)
+    def test_open_ends_are_no_limit(self) -> None:
+        self.assertTrue(within_range(NOW, None, None))
+        self.assertTrue(within_range(NOW, date(2020, 1, 1), None))
+        self.assertFalse(within_range(NOW, None, date(2020, 1, 1)))
 
     def test_winner_tag(self) -> None:
         self.assertEqual(winner_tag(DUEL), "blue")
