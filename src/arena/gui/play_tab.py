@@ -13,6 +13,7 @@ from typing import Final
 
 from arena.bots.source import BotSource
 from arena.gui.formatting import bot_label, solo_record_text
+from arena.gui.rounded import RoundedButton
 from arena.gui.theme import MIDNIGHT
 from arena.gui.widgets import Card, SegmentedSwitch, accept_only_digits
 from arena.model.state import ModeKind
@@ -139,15 +140,12 @@ class PlayTab(ttk.Frame):
         self._build_seed_row()
         buttons = ttk.Frame(self)
         buttons.grid(row=4, column=0, sticky="w", pady=(20, 8))
-        self.start_button = ttk.Button(
-            buttons,
-            text="Start match",
-            style="Accent.TButton",
-            command=self._on_start,
+        self.start_button = RoundedButton(
+            buttons, "Start match", self._on_start, kind="accent"
         )
         self.start_button.grid(row=0, column=0, padx=(0, 8))
-        self.stop_button = ttk.Button(
-            buttons, text="Stop", style="Ghost.TButton", command=self.on_stop
+        self.stop_button = RoundedButton(
+            buttons, "Stop", self.on_stop, kind="ghost"
         )
         self.stop_button.grid(row=0, column=1)
         self.message_label = ttk.Label(self, wraplength=640)
@@ -194,11 +192,8 @@ class PlayTab(ttk.Frame):
         )
         accept_only_digits(self.seed_entry, SEED_DIGITS)
         self.seed_entry.pack(side="left")
-        self.random_button = ttk.Button(
-            row,
-            text="Random",
-            style="Ghost.TButton",
-            command=self._new_random_seed,
+        self.random_button = RoundedButton(
+            row, "Random", self._new_random_seed, kind="ghost"
         )
         self.random_button.pack(side="left", padx=8)
 
@@ -208,12 +203,12 @@ class PlayTab(ttk.Frame):
             self.solo_combo.set(self.blue_combo.get())
             self.duel_cards.grid_remove()
             self.solo_card.grid()
-            self.start_button.configure(text="Start run")
+            self.start_button.set_text("Start run")
         else:
             self.blue_combo.set(self.solo_combo.get())
             self.solo_card.grid_remove()
             self.duel_cards.grid()
-            self.start_button.configure(text="Start match")
+            self.start_button.set_text("Start match")
 
     def _on_seed_changed(self, *_arguments: object) -> None:
         """Show the record of the typed seed, if it has one."""

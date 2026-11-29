@@ -3,9 +3,10 @@
 import unittest
 
 from arena.gui.icons import IconName
+from arena.gui.rounded import RoundedPanel
 from arena.gui.theme import MIDNIGHT
 from arena.gui.widgets import Card, SegmentedSwitch, SideMenu, is_digits
-from gui_support import click, hidden_root
+from gui_support import click, hidden_root, item_option
 
 
 class SegmentedSwitchTest(unittest.TestCase):
@@ -41,6 +42,8 @@ class SegmentedSwitchTest(unittest.TestCase):
         solo, duel = self.switch.labels["Solo"], self.switch.labels["Duel"]
         self.assertEqual(solo.cget("background"), MIDNIGHT.accent)
         self.assertEqual(duel.cget("background"), MIDNIGHT.surface)
+        self.assertEqual(self.switch.segments["Solo"].fill, MIDNIGHT.accent)
+        self.assertIsInstance(self.switch, RoundedPanel)
 
     def test_starting_selection_can_be_given(self) -> None:
         switch = SegmentedSwitch(
@@ -72,17 +75,21 @@ class CardTest(unittest.TestCase):
     def test_card_has_title_and_body(self) -> None:
         card = Card(self.root, "Blue bot")
         self.assertEqual(card.title_label.cget("text"), "BLUE BOT")
-        self.assertEqual(card.body.master, card)
-        self.assertEqual(card.cget("background"), MIDNIGHT.surface)
+        self.assertIs(card.body.master, card.inner)
+
+    def test_card_is_rounded(self) -> None:
+        card = Card(self.root, "Blue bot")
+        self.assertIsInstance(card, RoundedPanel)
+        self.assertEqual(card.fill, MIDNIGHT.surface)
 
     def test_card_stripe_colour(self) -> None:
         card = Card(self.root, "Red bot", stripe=MIDNIGHT.red)
-        if card.stripe is None:
-            self.fail("the card has no stripe")
-        self.assertEqual(card.stripe.cget("background"), MIDNIGHT.red)
+        self.assertEqual(card.stripe_colour, MIDNIGHT.red)
+        fills = {item_option(card, item, "fill") for item in card.find_all()}
+        self.assertIn(MIDNIGHT.red, fills)
 
     def test_card_without_stripe(self) -> None:
-        self.assertIsNone(Card(self.root, "Bot").stripe)
+        self.assertIsNone(Card(self.root, "Bot").stripe_colour)
 
 
 class SideMenuTest(unittest.TestCase):
@@ -115,12 +122,9 @@ class SideMenuTest(unittest.TestCase):
     def test_selected_item_uses_accent_background(self) -> None:
         self.menu.select("play")
         self.assertEqual(
-            self.menu.items["play"].cget("background"),
-            MIDNIGHT.accent_background,
+            self.menu.items["play"].fill, MIDNIGHT.accent_background
         )
-        self.assertEqual(
-            self.menu.items["history"].cget("background"), MIDNIGHT.sidebar
-        )
+        self.assertEqual(self.menu.items["history"].fill, MIDNIGHT.sidebar)
 
     def test_click_on_item_invokes_it(self) -> None:
         click(self.menu.items["history"])

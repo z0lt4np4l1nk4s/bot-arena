@@ -6,6 +6,7 @@ These tests play real (short) matches with bot processes.
 import tkinter as tk
 import unittest
 from pathlib import Path
+from tkinter import ttk
 from unittest import mock
 
 from applications import add_broken_bot, make_application, wait_for
@@ -23,6 +24,14 @@ MEDIUM = BotSource.builtin("Medium")
 EASY = BotSource.builtin("Easy")
 # Answers too late every turn, so its matches take a while.
 SLOW = BotSource.from_file(Path(__file__).parent / "bot_files" / "slow.py")
+
+
+def ttk_buttons(widget: tk.Misc) -> list[str]:
+    """Every ttk button under ``widget``."""
+    found = [str(widget)] if isinstance(widget, ttk.Button) else []
+    for child in widget.winfo_children():
+        found.extend(ttk_buttons(child))
+    return found
 
 
 class StartingGeometryTest(unittest.TestCase):
@@ -177,6 +186,19 @@ class MainWindowTest(unittest.TestCase):
             window.tab_titles,
             ["Play", "Viewer", "Editor", "History", "Series"],
         )
+
+    def test_no_ttk_buttons_left_on_pages(self) -> None:
+        # The Editor's buttons are replaced in its own task.
+        window = self.open_window()
+        pages = (
+            window.play_tab,
+            window.viewer,
+            window.history_tab,
+            window.series_tab,
+        )
+        for page in pages:
+            with self.subTest(page=str(page)):
+                self.assertEqual(ttk_buttons(page), [])
 
     def test_menu_click_shows_page(self) -> None:
         window = self.open_window()

@@ -23,6 +23,7 @@ from arena.gui.history_table import (
     sort_summaries,
     winner_tag,
 )
+from arena.gui.rounded import RoundedButton
 from arena.gui.theme import MIDNIGHT
 from arena.gui.widgets import SegmentedSwitch
 from arena.model.state import ModeKind
@@ -142,15 +143,12 @@ class HistoryTab(ttk.Frame):
         bar.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         self.mode_switch = SegmentedSwitch(bar, [DUEL, SOLO], self._on_mode)
         self.mode_switch.pack(side="left")
-        self.delete_button = ttk.Button(
-            bar,
-            text="Delete",
-            style="Ghost.TButton",
-            command=self.delete_selected,
+        self.delete_button = RoundedButton(
+            bar, "Delete", self.delete_selected, kind="ghost"
         )
         self.delete_button.pack(side="right")
-        self.open_button = ttk.Button(
-            bar, text="Open", style="Ghost.TButton", command=self.open_selected
+        self.open_button = RoundedButton(
+            bar, "Open", self.open_selected, kind="ghost"
         )
         self.open_button.pack(side="right", padx=8)
         self.bot_combo = ttk.Combobox(bar, state="readonly", width=22)

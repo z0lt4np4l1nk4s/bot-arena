@@ -121,9 +121,9 @@ class PlayTabTest(unittest.TestCase):
         self.assertEqual(self.tab.red_combo.get(), "Easy (built-in)")
 
     def test_start_text_follows_mode(self) -> None:
-        self.assertEqual(self.tab.start_button.cget("text"), "Start match")
+        self.assertEqual(self.tab.start_button.text, "Start match")
         self.tab.mode_switch.select("Solo")
-        self.assertEqual(self.tab.start_button.cget("text"), "Start run")
+        self.assertEqual(self.tab.start_button.text, "Start run")
 
     def test_record_line_shows_the_seed_record(self) -> None:
         self.set_seed("5")

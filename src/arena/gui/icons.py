@@ -41,6 +41,12 @@ class IconName(Enum):
     HISTORY = "history"
     SERIES = "series"
     LOG = "log"
+    COPY = "copy"
+    RENAME = "rename"
+    DELETE = "delete"
+    CLOSE = "close"
+    SEARCH = "search"
+    GUIDE = "guide"
 
 
 def _rectangle(
@@ -109,6 +115,46 @@ ICONS: Final[Mapping[IconName, tuple[Polygon, ...]]] = MappingProxyType(
             _rectangle(4, 13, 8, 20),
             _rectangle(10, 8, 14, 20),
             _rectangle(16, 4, 20, 20),
+        ),
+        # Two sheets, one in front of the other.
+        IconName.COPY: (
+            _rectangle(3, 9, 13, 21),
+            _rectangle(11, 3, 21, 13),
+        ),
+        # A pencil.
+        IconName.RENAME: (
+            ((4, 20), (4, 16), (15, 5), (19, 9), (8, 20)),
+            ((16, 4), (18, 2), (22, 6), (20, 8)),
+        ),
+        # A bin with its lid.
+        IconName.DELETE: (
+            _rectangle(4, 5, 20, 7),
+            _rectangle(9, 3, 15, 5),
+            ((6, 8), (18, 8), (17, 21), (7, 21)),
+        ),
+        # A cross.
+        IconName.CLOSE: (
+            ((5, 7), (7, 5), (19, 17), (17, 19)),
+            ((17, 5), (19, 7), (7, 19), (5, 17)),
+        ),
+        # A magnifying glass.
+        IconName.SEARCH: (
+            (
+                (7, 3),
+                (13, 3),
+                (16, 6),
+                (16, 12),
+                (13, 15),
+                (7, 15),
+                (4, 12),
+                (4, 6),
+            ),
+            ((14, 14), (16, 12), (21, 17), (19, 19)),
+        ),
+        # An open book.
+        IconName.GUIDE: (
+            ((3, 4), (11, 6), (11, 20), (3, 18)),
+            ((13, 6), (21, 4), (21, 18), (13, 20)),
         ),
         # Lines of text.
         IconName.LOG: (

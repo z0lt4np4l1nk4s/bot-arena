@@ -21,6 +21,7 @@ from arena.gui.formatting import (
 )
 from arena.gui.history_table import short_date
 from arena.gui.play_tab import SEED_DIGITS, parse_seed
+from arena.gui.rounded import RoundedButton
 from arena.gui.theme import (
     HEADING_FONT,
     MIDNIGHT,
@@ -230,19 +231,16 @@ class SeriesTab(ttk.Frame):
         progress.pack(fill="x", pady=(14, 0))
         # In this row, not next to the settings: a narrow window has no
         # room left there.
-        self.start_button = ttk.Button(
-            progress,
-            text="Run series",
-            style="Accent.TButton",
-            command=self._start,
+        self.start_button = RoundedButton(
+            progress, "Run series", self._start, kind="accent"
         )
         self.start_button.pack(side="left", padx=(0, 12))
         self.progress = ttk.Progressbar(progress, maximum=1)
         self.progress.pack(side="left", fill="x", expand=True)
         self.progress_label = ttk.Label(progress, style="Muted.TLabel")
         self.progress_label.pack(side="left", padx=12)
-        self.stop_button = ttk.Button(
-            progress, text="Stop", style="Ghost.TButton", command=self.stop
+        self.stop_button = RoundedButton(
+            progress, "Stop", self.stop, kind="ghost"
         )
         self.stop_button.pack(side="left")
         self.message_label = ttk.Label(self, wraplength=700)
@@ -303,11 +301,12 @@ class SeriesTab(ttk.Frame):
         self.seed_entry = ttk.Entry(seed.body, width=12)
         accept_only_digits(self.seed_entry, SEED_DIGITS)
         self.seed_entry.pack(side="left")
-        self.random_button = ttk.Button(
+        self.random_button = RoundedButton(
             seed.body,
-            text="Random",
-            style="Ghost.TButton",
-            command=self._new_random_seed,
+            "Random",
+            self._new_random_seed,
+            kind="plain",
+            background=MIDNIGHT.surface,
         )
         self.random_button.pack(side="left", padx=(6, 0))
         self.settings_cards = (first, second, matches, seed)

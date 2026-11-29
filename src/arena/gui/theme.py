@@ -134,6 +134,8 @@ _TEXT_FONTS: Final = (
 _DARK_MODE_ATTRIBUTE: Final = 20
 # Space above and below the text of an input, before matching buttons.
 INPUT_PADDING: Final = 4
+# Space above and below a button's text.
+BUTTON_VERTICAL_PADDING: Final = 8
 
 
 def apply_theme(root: tk.Misc) -> None:
@@ -405,16 +407,20 @@ def _configure_named_styles(style: ttk.Style) -> None:
     style.configure("Sidebar.TFrame", background=palette.sidebar)
 
 
+def button_height(root: tk.Misc) -> int:
+    """The height of every button: one line of body text and padding."""
+    linespace = font.nametofont(BODY_FONT, root=root).metrics("linespace")
+    return int(linespace) + 2 * BUTTON_VERTICAL_PADDING
+
+
 def _match_input_height(root: tk.Misc, style: ttk.Style) -> None:
     """Make entries, drop-downs and spin boxes as tall as buttons.
 
     A row of inputs and buttons then lines up. The heights depend on the
     font and the screen scaling, so they are measured, not guessed.
     """
-    button = ttk.Button(root, text="Ag")
     entry = ttk.Entry(root)
-    missing = button.winfo_reqheight() - entry.winfo_reqheight()
-    button.destroy()
+    missing = button_height(root) - entry.winfo_reqheight()
     entry.destroy()
     top = INPUT_PADDING + missing // 2
     bottom = INPUT_PADDING + missing - missing // 2

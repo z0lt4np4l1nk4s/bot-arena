@@ -1,7 +1,8 @@
 """Small widgets that ttk cannot draw well: switch, card and side menu.
 
-They are plain tk frames and labels coloured from the theme, so they
-look the same on every system and need no images.
+They are drawn with tk frames, labels and rounded canvas shapes coloured
+from the theme, so they look the same on every system and need no
+images.
 """
 
 import tkinter as tk
@@ -10,6 +11,7 @@ from tkinter import ttk
 from typing import Final, Literal
 
 from arena.gui.icons import IconName, draw_icon
+from arena.gui.rounded import SHAPE, RoundedPanel
 from arena.gui.theme import (
     BODY_FONT,
     HEADING_FONT,
@@ -46,8 +48,12 @@ def accept_only_digits(entry: ttk.Entry, longest: int) -> None:
     entry.configure(validate="key", validatecommand=(command, "%P"))
 
 
-class SegmentedSwitch(tk.Frame):
-    """Options side by side, exactly one of them selected."""
+class SegmentedSwitch(RoundedPanel):
+    """Options side by side, exactly one of them selected.
+
+    A rounded track holds one rounded segment per option; the selected
+    one is filled with the accent colour.
+    """
 
     def __init__(
         self,
@@ -65,21 +71,32 @@ class SegmentedSwitch(tk.Frame):
             selected: The option selected at the start; the first one if
                 not given.
         """
-        super().__init__(master, background=MIDNIGHT.surface)
+        super().__init__(master, fill=MIDNIGHT.surface, padding=3)
         self.on_change = on_change
         self.labels: dict[str, tk.Label] = {}
+        self.segments: dict[str, RoundedPanel] = {}
         for option in options:
+            segment = RoundedPanel(
+                self.inner,
+                fill=MIDNIGHT.surface,
+                background=MIDNIGHT.surface,
+                padding=3,
+                radius=6,
+            )
+            segment.pack(side="left")
             label = tk.Label(
-                self,
+                segment.inner,
                 text=option,
                 font=BODY_FONT,
-                padx=16,
-                pady=5,
+                padx=12,
+                pady=2,
                 cursor="hand2",
             )
-            label.pack(side="left")
-            label.bind("<Button-1>", self._make_click(option))
+            label.pack()
+            for widget in (segment, segment.inner, label):
+                widget.bind("<Button-1>", self._make_click(option))
             self.labels[option] = label
+            self.segments[option] = segment
         self._selected = selected if selected is not None else options[0]
         self._paint()
 
@@ -104,10 +121,10 @@ class SegmentedSwitch(tk.Frame):
 
     def _make_click(
         self, option: str
-    ) -> Callable[["tk.Event[tk.Label]"], None]:
+    ) -> Callable[["tk.Event[tk.Misc]"], None]:
         """A click handler that selects ``option`` (a closure)."""
 
-        def click(_event: "tk.Event[tk.Label]") -> None:
+        def click(_event: "tk.Event[tk.Misc]") -> None:
             self.select(option)
 
         return click
@@ -116,14 +133,16 @@ class SegmentedSwitch(tk.Frame):
         """The selected option in the accent colour, the others muted."""
         for option, label in self.labels.items():
             chosen = option == self._selected
+            fill = MIDNIGHT.accent if chosen else MIDNIGHT.surface
+            self.segments[option].set_fill(fill)
             label.configure(
-                background=MIDNIGHT.accent if chosen else MIDNIGHT.surface,
+                background=fill,
                 foreground=MIDNIGHT.background if chosen else MIDNIGHT.muted,
             )
 
 
-class Card(tk.Frame):
-    """A surface panel with a small title and an optional colour stripe."""
+class Card(RoundedPanel):
+    """A rounded surface panel with a small title and an optional stripe."""
 
     def __init__(
         self,
@@ -140,22 +159,12 @@ class Card(tk.Frame):
             stripe: The colour of the stripe along one edge, if any.
             stripe_side: The edge with the stripe.
         """
-        super().__init__(master, background=MIDNIGHT.surface)
+        # Set before the panel draws itself for the first time.
         self.stripe_colour = stripe
-        self.stripe: tk.Frame | None = None
-        if stripe is not None:
-            across = stripe_side == "top"
-            self.stripe = tk.Frame(
-                self,
-                background=stripe,
-                height=STRIPE_WIDTH if across else 0,
-                width=0 if across else STRIPE_WIDTH,
-            )
-            self.stripe.pack(side=stripe_side, fill="x" if across else "y")
-        inner = tk.Frame(self, background=MIDNIGHT.surface)
-        inner.pack(fill="both", expand=True, padx=CARD_PADDING, pady=8)
+        self._stripe_side = stripe_side
+        super().__init__(master, fill=MIDNIGHT.surface, padding=CARD_PADDING)
         self.title_label = tk.Label(
-            inner,
+            self.inner,
             text=title.upper(),
             font=SMALL_FONT,
             background=MIDNIGHT.surface,
@@ -164,10 +173,25 @@ class Card(tk.Frame):
         )
         if title:
             self.title_label.pack(fill="x", pady=(0, 4))
-        # The body belongs to the card itself (callers build on it), but
-        # sits inside the padded frame.
-        self.body = tk.Frame(self, background=MIDNIGHT.surface)
-        self.body.pack(in_=inner, fill="both", expand=True)
+        self.body = tk.Frame(self.inner, background=MIDNIGHT.surface)
+        self.body.pack(fill="both", expand=True)
+
+    def _draw(self) -> None:
+        """The card's shape, with the stripe showing along one edge."""
+        if self.stripe_colour is None:
+            super()._draw()
+            return
+        self.delete(SHAPE)
+        width, height = self._size()
+        inset = {
+            "top": (0, STRIPE_WIDTH, width, height),
+            "left": (STRIPE_WIDTH, 0, width, height),
+            "right": (0, 0, width - STRIPE_WIDTH, height),
+        }[self._stripe_side]
+        # The card's own shape goes over a full shape in the stripe colour,
+        # moved off one edge, so a rounded stripe shows there.
+        self._shape(inset, self.fill)
+        self._shape((0, 0, width, height), self.stripe_colour)
 
 
 class SideMenu(tk.Frame):
@@ -184,7 +208,7 @@ class SideMenu(tk.Frame):
         """
         super().__init__(master, background=MIDNIGHT.sidebar, width=MENU_WIDTH)
         self.on_select = on_select
-        self.items: dict[str, tk.Frame] = {}
+        self.items: dict[str, RoundedPanel] = {}
         self._titles: list[str] = []
         self._parts: dict[str, tuple[tk.Canvas, tk.Label]] = {}
         self._icons: dict[str, IconName] = {}
@@ -215,18 +239,24 @@ class SideMenu(tk.Frame):
 
     def add_item(self, key: str, title: str, icon: IconName) -> None:
         """Add an item at the bottom of the menu."""
-        item = tk.Frame(self, cursor="hand2")
+        item = RoundedPanel(
+            self,
+            fill=MIDNIGHT.sidebar,
+            background=MIDNIGHT.sidebar,
+            padding=4,
+        )
+        item.configure(cursor="hand2")
         item.pack(fill="x", padx=8, pady=2)
         canvas = tk.Canvas(
-            item,
+            item.inner,
             width=MENU_ICON_SIZE,
             height=MENU_ICON_SIZE,
             highlightthickness=0,
         )
-        canvas.pack(side="left", padx=(14, 12), pady=13)
-        label = tk.Label(item, text=title, font=MENU_FONT, anchor="w")
+        canvas.pack(side="left", padx=(10, 12), pady=9)
+        label = tk.Label(item.inner, text=title, font=MENU_FONT, anchor="w")
         label.pack(side="left", fill="x", expand=True)
-        for widget in (item, canvas, label):
+        for widget in (item, item.inner, canvas, label):
             widget.bind("<Button-1>", self._make_click(key))
             widget.bind("<Enter>", self._make_hover(key, True))
             widget.bind("<Leave>", self._make_hover(key, False))
@@ -284,7 +314,7 @@ class SideMenu(tk.Frame):
         else:
             background, foreground = MIDNIGHT.sidebar, MIDNIGHT.muted
         canvas, label = self._parts[key]
-        self.items[key].configure(background=background)
+        self.items[key].set_fill(background)
         label.configure(background=background, foreground=foreground)
         canvas.configure(background=background)
         canvas.delete("icon")
