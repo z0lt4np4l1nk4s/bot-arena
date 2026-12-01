@@ -124,9 +124,18 @@ class SoundEffectsTest(unittest.TestCase):
         effects.play([SHOT])
         self.assertEqual(player.calls, 1)
 
+    def test_wait_lets_every_started_sound_finish(self) -> None:
+        player = CommandSoundPlayer((sys.executable, "-c", "pass"))
+        player.play(b"RIFF")
+        player.play(b"RIFF")
+        player.wait()
+        self.assertEqual(player.running, 0)
+
     def test_failing_sound_command_switches_sound_off(self) -> None:
         failing = (sys.executable, "-c", "raise SystemExit(3)")
-        effects = SoundEffects(CommandSoundPlayer(failing))
+        player = CommandSoundPlayer(failing)
+        self.addCleanup(player.wait)
+        effects = SoundEffects(player)
         with self.assertLogs("arena.gui", "WARNING"):
             switched_off = wait_for(
                 lambda: not effects.working,

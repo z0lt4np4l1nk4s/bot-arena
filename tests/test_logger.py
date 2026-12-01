@@ -22,11 +22,17 @@ class ConfigureLoggingTest(unittest.TestCase):
         self.logger = get_logger("example")
 
     def tearDown(self) -> None:
-        arena_logger = logging.getLogger("arena")
-        for handler in list(arena_logger.handlers):
-            handler.close()
-            arena_logger.removeHandler(handler)
-        arena_logger.setLevel(logging.NOTSET)
+        # Back to dropping records silently, as at the start: with no
+        # handler at all, Python would print later tests' logs.
+        shutdown_logging()
+
+    def test_after_shutdown_records_are_dropped_silently(self) -> None:
+        configure_logging(LogSettings(log_file=self.log_file))
+        shutdown_logging()
+        handlers = logging.getLogger("arena").handlers
+        self.assertEqual(
+            [type(handler) for handler in handlers], [logging.NullHandler]
+        )
 
     def written(self) -> str:
         """Return what the log file contains after flushing."""

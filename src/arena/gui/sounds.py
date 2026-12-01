@@ -228,6 +228,17 @@ class CommandSoundPlayer:
             )
         )
 
+    @property
+    def running(self) -> int:
+        """How many started sounds have not been waited for yet."""
+        return len(self._running)
+
+    def wait(self) -> None:
+        """Wait until every started sound has finished playing."""
+        for process in self._running:
+            process.wait()
+        self._running = []
+
 
 class SilentSoundPlayer:
     """Plays nothing, for systems without a way to play sound."""
