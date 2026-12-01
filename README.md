@@ -2,7 +2,7 @@
 
 A desktop application where you write your own bots in Python and watch them compete on a 20×20 grid.
 
-**Python 3.10** · **standard library only** (tkinter, sqlite3, asyncio, threading, multiprocessing) · works offline
+**Python 3.10 or newer** (tested on 3.10 and 3.15) · **standard library only** (tkinter, sqlite3, asyncio, threading, multiprocessing) · works offline
 
 ![A live match: Hard (blue) against Medium (red), with the turn log on the right](docs/images/live-match.gif)
 
@@ -35,7 +35,7 @@ Each bot is a small Python class. Every turn the game shows it what it can see a
 
 ## Requirements and installation
 
-- **Python 3.10** with tkinter (Tk 8.6).
+- **Python 3.10 or newer** with tkinter. Tested on Python 3.10 (Tk 8.6) and Python 3.15 (Tk 9.0).
   - Windows and macOS installers from python.org include tkinter.
   - On Debian or Ubuntu, install it with `sudo apt install python3.10 python3-tk`.
 - Nothing else is needed to run the program: it uses only the standard library and needs no internet connection.
