@@ -3,11 +3,11 @@
 The same contract runs against both implementations.
 """
 
-import contextlib
 import dataclasses
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -264,7 +264,7 @@ class SqliteRepositoryTest(Contracts.Repository):
         )
         with self.assertRaises((TypeError, ValueError, sqlite3.Error)):
             self.repository.save_match(broken)
-        with sqlite3.connect(self.path) as connection:
+        with closing(sqlite3.connect(self.path)) as connection, connection:
             for table in ["matches", "turn_players", "turn_crystals"]:
                 count = connection.execute(
                     f"SELECT COUNT(*) FROM {table}"
@@ -274,7 +274,7 @@ class SqliteRepositoryTest(Contracts.Repository):
     def test_deleting_a_match_deletes_its_turns(self) -> None:
         match_id = self.repository.save_match(RECORDED)
         self.repository.delete_match(match_id)
-        with sqlite3.connect(self.path) as connection:
+        with closing(sqlite3.connect(self.path)) as connection, connection:
             for table in ["turn_players", "turn_events", "match_walls"]:
                 count = connection.execute(
                     f"SELECT COUNT(*) FROM {table}"
@@ -285,7 +285,7 @@ class SqliteRepositoryTest(Contracts.Repository):
         self.repository.save_match(RECORDED)
         self.repository.close()
         # The crystal table of version 1 had no owner column.
-        with contextlib.closing(sqlite3.connect(self.path)) as connection:
+        with closing(sqlite3.connect(self.path)) as connection:
             connection.execute(
                 "UPDATE metadata SET value = '1' WHERE key = 'schema_version'"
             )
@@ -303,7 +303,7 @@ class SqliteRepositoryTest(Contracts.Repository):
             reopened.load_match(match_id).turns[-1].state,
             WITH_GOLDEN.turns[-1].state,
         )
-        with contextlib.closing(sqlite3.connect(self.path)) as connection:
+        with closing(sqlite3.connect(self.path)) as connection:
             version = connection.execute(
                 "SELECT value FROM metadata WHERE key = 'schema_version'"
             ).fetchone()[0]
@@ -312,7 +312,7 @@ class SqliteRepositoryTest(Contracts.Repository):
     def test_version_two_keeps_matches_and_adds_series(self) -> None:
         match_id = self.repository.save_match(RECORDED)
         self.repository.close()
-        with contextlib.closing(sqlite3.connect(self.path)) as connection:
+        with closing(sqlite3.connect(self.path)) as connection:
             connection.execute("DROP TABLE series")
             connection.execute(
                 "UPDATE metadata SET value = '2' WHERE key = 'schema_version'"
@@ -328,7 +328,7 @@ class SqliteRepositoryTest(Contracts.Repository):
 
     def test_series_values_are_queryable_with_sql(self) -> None:
         self.repository.save_series(series(3))
-        with contextlib.closing(sqlite3.connect(self.path)) as connection:
+        with closing(sqlite3.connect(self.path)) as connection:
             row = connection.execute(
                 "SELECT first_bot, first_wins, second_average_delivered "
                 "FROM series"
@@ -336,7 +336,7 @@ class SqliteRepositoryTest(Contracts.Repository):
         self.assertEqual(row, ("Hard", 15, 4.0))
 
     def test_newer_schema_is_rejected(self) -> None:
-        with sqlite3.connect(self.path) as connection:
+        with closing(sqlite3.connect(self.path)) as connection, connection:
             connection.execute(
                 "UPDATE metadata SET value = '99' WHERE key = 'schema_version'"
             )
@@ -345,7 +345,7 @@ class SqliteRepositoryTest(Contracts.Repository):
 
     def test_values_are_queryable_with_sql(self) -> None:
         self.repository.save_match(RECORDED)
-        with sqlite3.connect(self.path) as connection:
+        with closing(sqlite3.connect(self.path)) as connection, connection:
             average = connection.execute(
                 "SELECT AVG(elapsed_ms) FROM turn_players "
                 "WHERE side = 'blue' AND turn > 0"

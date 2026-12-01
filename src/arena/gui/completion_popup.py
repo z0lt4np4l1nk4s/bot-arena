@@ -18,7 +18,8 @@ BACKGROUND: Final = MIDNIGHT.surface
 DETAIL_COLOUR: Final = MIDNIGHT.muted
 SELECTED_BACKGROUND: Final = MIDNIGHT.accent_background
 
-WHEEL_BUTTONS: Final = frozenset({4, 5})
+# Left, middle and right: the only buttons that are a click elsewhere.
+CLICK_BUTTONS: Final = frozenset({1, 2, 3})
 
 
 class CompletionPopup:
@@ -70,9 +71,10 @@ class CompletionPopup:
 
         def on_click_elsewhere(event: "tk.Event[tk.Misc]") -> None:
             alive = popup()
-            # On X11 the mouse wheel sends buttons 4 and 5: scrolling the
-            # code is no click elsewhere.
-            if event.num in WHEEL_BUTTONS:
+            # The wheel and extra buttons are no click elsewhere: Tk 8.6
+            # on X11 sends the wheel as buttons 4 and 5, and Tk 9 numbers
+            # extra mouse buttons from 8.
+            if event.num not in CLICK_BUTTONS:
                 return
             if alive is not None and alive.is_open:
                 alive.close()
